@@ -18,6 +18,12 @@ start to lose money?
    far the price moves after each order and widens its quotes by that amount. Risk-adjusted profit rises 36% on
    unseen seeds, by 1.73 [1.69, 1.76]. On the exchange the advantage shrinks as price steps get coarser.
 
+4. **On real trades at a one-cent tick, nothing survives.** Replayed against 1.54 million real Binance orders on
+   days it was not tuned on, every strategy loses money before fees, at every quote delay from 0 to 100 ms. The
+   formula earns $1.52 per bitcoin on the spread when it trades, and the price then moves $8.11 against it within
+   ten seconds. Widening no longer helps, because real orders that reach further from the mid move the price more:
+   $21.56 per bitcoin for the widest quotes, against $7.23 at the best price.
+
 The formula's inventory rule also defends well against informed traders: it breaks even when 57% of orders are
 informed, against 16% for quotes that ignore inventory. The full story is in [paper/paper.pdf](paper/paper.pdf).
 
@@ -34,7 +40,9 @@ Binance trades --> fitted order flow --> simulated sessions --> strategies --> r
 
 | Part | Files in `src/` |
 |---|---|
-| Matching engine: price-time priority, limit, market and cancel | `array_book.hpp`, `flat_index.hpp`, with a simpler `map_book.hpp` to compare against |
+| Matching engine: price-time priority; limit, market, IOC, FOK and post-only orders; cancel and modify; self-trade prevention | `array_book.hpp`, `flat_index.hpp`, with a simpler `map_book.hpp` to compare against |
+| Exchange pipeline: gateway, engine and client threads joined by lock-free queues, a write-ahead journal, latency histograms | `spsc_queue.hpp`, `protocol.hpp`, `engine.hpp`, `pipeline.hpp`, `histogram.hpp` |
+| Replay on real trades: inferred book, fill rules, quote delays, hourly calibration | `replay.hpp` |
 | Order flow: two-sided Hawkes process, simulated and fitted | `hawkes.hpp`, `optimize.hpp`, `trades.hpp` |
 | Market: price path, price impact, informed traders | `world.hpp`, `random.hpp` |
 | Strategies: symmetric, formula, improved | `strategy.hpp` |
@@ -57,12 +65,56 @@ Medians of 5 runs on a shared cloud machine (Intel Xeon, 2.30 GHz), including ab
 workloads are in [results/bench_cloud_vm.txt](results/bench_cloud_vm.txt). Cache misses are simulated by Cachegrind
 for an i5-10300H.
 
-A differential test runs 2.4 million random events through the engine and through a slow, simple reference model, and
-compares every trade. It runs with the address and undefined-behaviour sanitizers.
+A differential test runs 2.4 million random events through both books and through a slow, simple reference model,
+and compares every trade after every event. The mix includes every order type, modifies, and three trading firms
+whose orders must not trade with each other. It runs with the address and undefined-behaviour sanitizers.
+
+### Order types
+
+| Type | Rule |
+|---|---|
+| Good till cancelled | trades what it can, the rest waits in the book |
+| Immediate or cancel | trades what it can, the rest is dropped |
+| Fill or kill | trades in full at once, or is rejected and nothing happens |
+| Post-only | rejected if it would trade on arrival |
+| Modify | a smaller size at the same price keeps its place in the queue; anything else goes to the back |
+| Self-trade prevention | an order that would trade with the same firm's resting order cancels the resting order instead |
+
+### The pipeline
+
+```
+gateway thread --requests--> engine thread --reports-->      client thread
+(stamps the time)            (journal, match) --best prices--> (measures latency)
+```
+
+The three threads share nothing but single-producer, single-consumer ring buffers: no locks, no allocation after
+start-up, and the two indexes on separate cache lines so that the threads do not fight over one line. The engine
+writes every request to a journal before handling it, and replaying the journal rebuilds the same book. Tests check
+that running on threads changes nothing but timing (the client's fingerprint of every report equals the
+single-threaded engine's), and CI runs them under the thread sanitizer as well.
+
+## Replay on real trades
+
+The simulations leave open what happens in the real market, so `replay` runs the strategies against every real order
+of the five days, at the real one-cent tick. The public files hold trades, not the book, so the book is inferred:
+an order's first trade is at the best price just before it arrived. Quotes go live after a delay, and a quote fills
+only when a real order traded at a worse price, which never counts a fill that could not have happened; a second,
+optimistic rule also counts trades at the quote's own price. Each hour uses the formula calibrated on the hour before.
+Settings are chosen on 14-15 December and tested on 16-18 December. Strict rule, 1 ms delay, dollars per bitcoin:
+
+| Strategy | Bitcoin per hour | Spread earned | Move against within 10 s | Net | Rebate needed |
+|---|---|---|---|---|---|
+| Quote the best bid and ask | 5.15 | 1.32 | 7.23 | -6.04 | 1.35 bp |
+| Formula | 5.58 | 1.52 | 8.11 | -7.58 | 1.70 bp |
+| Symmetric | 4.31 | 2.15 | 8.56 | -10.46 | 2.34 bp |
+| Widened by measured impact | 0.02 | 13.57 | 21.56 | -7.85 | 1.75 bp |
+
+Every delay and both fill rules are in [results/replay_summary.txt](results/replay_summary.txt), and every hour in
+[results/replay_hours.csv](results/replay_hours.csv).
 
 ## Run it
 
-Needs Linux or WSL with g++ 11 or newer, CMake, curl and unzip.
+Needs Linux or WSL with g++ 11 or newer, CMake, curl, and unzip or Python 3.
 
 ```sh
 ./scripts/run_all.sh          # everything: build, tests, data (about 115 MB), results, charts, paper
@@ -70,7 +122,9 @@ Needs Linux or WSL with g++ 11 or newer, CMake, curl and unzip.
 
 cmake -S . -B build && cmake --build build -j4      # or step by step
 ctest --test-dir build -j4 --output-on-failure
-./build/bench
+./build/bench                                       # the books on their own
+./build/pipeline_bench 2000000 2 4 6                # the threaded pipeline, pinned to cores 2, 4 and 6
+./build/replay --tune 2 data/BTCUSDT-aggTrades-*.zip  # the real-trade replay, after downloading the data
 ```
 
 The paper is rebuilt only if `pdflatex` and `rsvg-convert` are installed. Its numbers come from
@@ -78,14 +132,16 @@ The paper is rebuilt only if `pdflatex` and `rsvg-convert` are installed. Its nu
 
 ## Limitations
 
-- The markets are simulated. Clustering and impact are estimated from real trades, but the price path and the other
-  market makers are models. The profits are not forecasts.
-- Real Bitcoin trading is far tighter than anything tested here: the price typically moved about $2.19 per order,
-  while the smallest price step is one cent.
+- The simulated markets are models. Clustering and impact are estimated from real trades, but the price path and the
+  other market makers are models, and every order moves the price by the same amount. The replay shows that real
+  orders reaching further from the mid move it more.
+- The replay infers the book from trades. A real market maker sees the book and can cancel before a sweep arrives,
+  and the replay assumes that our small quotes changed nothing. It covers three test days.
 - Part of the link between order flow and price is traders reacting to the price, so the estimated impact is closer
   to an upper bound.
 - The Hawkes model beats Poisson clearly on held-out data, but a Kolmogorov-Smirnov test still rejects it.
-- There are no fees and no delays, and the data are ten quiet hours over five days.
+- The simulations have no fees and no delays, and use ten quiet hours over five days. The replay adds delays and
+  whole days, and states fees as the rebate needed to break even.
 
 ## References
 

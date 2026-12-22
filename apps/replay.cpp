@@ -116,7 +116,16 @@ int main(int argc, char** argv) {
     // 2. Test the chosen settings on the other days, with both fill rules and several delays.
     std::FILE* csv = std::fopen("results/replay_hours.csv", "w");
     std::FILE* sum = std::fopen("results/replay_summary.txt", "w");
-    if (!csv || !sum) { std::fprintf(stderr, "cannot write to results/\n"); return 1; }
+    std::FILE* tex = std::fopen("results/replay_numbers.tex", "w");     // the numbers the paper quotes
+    if (!csv || !sum || !tex) { std::fprintf(stderr, "cannot write to results/\n"); return 1; }
+    const auto macro = [&](const std::string& name, double v, int digits) { std::fprintf(tex, "\\newcommand{\\%s}{%.*f}\n", name.c_str(), digits, v); };
+    const std::map<std::string, std::string> short_name{{"formula", "Formula"}, {"join the touch", "Touch"},
+                                                        {"symmetric", "Symmetric"}, {"widen by impact", "Widen"}};
+    std::size_t test_orders = 0;
+    for (const Day& d : testing) test_orders += d.orders.size();
+    macro("ReplayTestDays", (double)testing.size(), 0);
+    macro("ReplayTestOrders", (double)test_orders / 1e6, 2);
+    double best_touch_rule = -1e9;
     std::fprintf(csv, "strategy,fill_rule,latency_us,hour,profit,notional,fills,spread_earned,markout_1s,markout_10s,markout_60s,max_inventory\n");
     const auto both = [&](const char* fmt, auto... a) { std::printf(fmt, a...); std::fprintf(sum, fmt, a...); };
     both("Replay of real BTCUSDT trades: tuned on %zu days (%s to %s), tested on %zu days (%s to %s)\n",
@@ -139,6 +148,16 @@ int main(int argc, char** argv) {
                 const auto p = profits(hours);
                 const Interval m = mean_interval(p);
                 const double btc = t.fills * o.unit;
+                if (on_touch) best_touch_rule = std::max(best_touch_rule, bps(t.profit, t.notional));
+                if (!on_touch && latency == 1000) {                // the main case: through rule, 1 ms
+                    const std::string n = "Replay" + short_name.at(name);
+                    macro(n + "Spread", per_btc(t.spread, btc), 2);
+                    macro(n + "Move", per_btc(t.spread - t.markout[1], btc), 2);   // adverse move within 10 s
+                    macro(n + "Net", per_btc(t.profit, btc), 2);
+                    macro(n + "BreakEven", -bps(t.profit, t.notional), 2);       // the rebate needed, in bp
+                    macro(n + "LossPerHour", -m.value, 2);
+                    macro(n + "BtcPerHour", btc / (double)hours.size(), 3);
+                }
                 both("%-16s %-7s %5lldms %8.3f %9.3f %8.3f | %8.2f %8.2f %8.2f %8.2f %8.2f | %7.4fbp\n", name.c_str(),
                      on_touch ? "touch" : "through", latency / 1000, btc / (double)hours.size(),
                      m.value, m.value - m.low, per_btc(t.spread, btc), per_btc(t.markout[0], btc),
@@ -155,5 +174,6 @@ int main(int argc, char** argv) {
          "the mid had moved on for that long, so spread minus adverse selection. net: profit, with inventory valued\n"
          "at the end of each hour. break-even: profit per dollar traded, the largest maker fee that would still\n"
          "leave a profit (1 bp = 0.01%). $ / hour is for quotes of the size above, with a 95% interval over hours.\n");
-    std::fclose(csv); std::fclose(sum);
+    macro("ReplayBestTouchRuleRebate", -best_touch_rule, 2);
+    std::fclose(csv); std::fclose(sum); std::fclose(tex);
 }
