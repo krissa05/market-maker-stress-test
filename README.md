@@ -58,12 +58,14 @@ An array indexed by price and a memory pool replace the usual sorted map of link
 
 | | Events/s | p50 | p99 | p99.9 | Allocations per event | L1 misses per event |
 |---|---|---|---|---|---|---|
-| Before: `map` + `list` | 3.9 M | 237 ns | 1290 ns | 2810 ns | 1.21 | 9.4 |
-| After: price array + pool + flat hash index | 13.0 M | 56 ns | 685 ns | 1252 ns | 0.00 | 3.6 |
+| Before: `map` + `list` | 3.9 M | 205 ns | 985 ns | 2178 ns | 1.21 | 9.4 |
+| After: price array + pool + flat hash index | 16.2 M | 40 ns | 419 ns | 654 ns | 0.00 | 3.6 |
 
-Medians of 5 runs on a shared cloud machine (Intel Xeon, 2.30 GHz), including about 20 ns to read the clock. All
-workloads are in [results/bench_cloud_vm.txt](results/bench_cloud_vm.txt). Cache misses are simulated by Cachegrind
-for an i5-10300H.
+That is 4.1 times the events per second. Medians of 15 runs on a laptop (Intel Core i5-10300H, 2.50 GHz, Ubuntu under
+WSL2), pinned to one core, including about 9 ns to read the clock. Separate sets of runs vary by about 15%. All
+workloads are in [results/bench_laptop.txt](results/bench_laptop.txt); an earlier run on a shared cloud machine
+(13.0 M events/s, 685 ns p99) is in [results/bench_cloud_vm.txt](results/bench_cloud_vm.txt). Cache misses are
+simulated by Cachegrind for the same i5-10300H.
 
 A differential test runs 2.4 million random events through both books and through a slow, simple reference model,
 and compares every trade after every event. The mix includes every order type, modifies, and three trading firms
@@ -92,6 +94,13 @@ start-up, and the two indexes on separate cache lines so that the threads do not
 writes every request to a journal before handling it, and replaying the journal rebuilds the same book. Tests check
 that running on threads changes nothing but timing (the client's fingerprint of every report equals the
 single-threaded engine's), and CI runs them under the thread sanitizer as well.
+
+With the three threads on separate physical cores of the laptop, a request takes a median of 295 ns from the
+gateway to the client's answer, at 100,000 or 1,000,000 requests a second, and 391 ns with the journal at the lower
+rate. Flat out, the pipeline handles 6 to 8 million requests a second. The slow tail is not a property of the code
+on this machine: the p99 ranged from 24 µs to 8 ms between identical runs, because Windows pauses the virtual
+machine's cores while other programs run. Measuring it properly needs a Linux machine with isolated cores. Every run
+is in [results/bench_laptop.txt](results/bench_laptop.txt).
 
 ## Replay on real trades
 

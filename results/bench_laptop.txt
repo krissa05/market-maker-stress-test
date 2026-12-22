@@ -1,0 +1,64 @@
+Intel Core i5-10300H @ 2.50GHz (4 cores, 8 threads; laptop, Ubuntu 24.04 under WSL2 on Windows 11, g++ 13.3 -O3 -march=native)
+
+== Book, pinned to logical CPU 2: taskset -c 2 ./bench 15
+clock cost included in latencies: 9 ns; medians of 15 runs of 2000000 events
+
+handbook mix (538405 live at the end)
+book                          M ev/s  p50 ns  p99 ns   p99.9  speedup allocs/event
+map + list                      7.05     110     504     973     1.0x         1.04
+array + pool, std hash         14.30      68     291     700     2.0x         0.50
+array + pool, flat hash        19.88      33     131     415     2.8x         0.00
+
+steady, 1k live orders (906 live at the end)
+book                          M ev/s  p50 ns  p99 ns   p99.9  speedup allocs/event
+map + list                     10.17     101     330     504     1.0x         1.17
+array + pool, std hash         18.32      61     256     399     1.8x         0.56
+array + pool, flat hash        40.76      32     138     259     4.0x         0.00
+
+steady, 100k live orders (99993 live at the end)
+book                          M ev/s  p50 ns  p99 ns   p99.9  speedup allocs/event
+map + list                      3.94     205     985    2178     1.0x         1.21
+array + pool, std hash          6.46     100     721    1574     1.6x         0.56
+array + pool, flat hash        16.16      40     419     654     4.1x         0.00
+
+== Pipeline, gateway, engine and client on logical CPUs 2, 4 and 6 (one per physical core): ./pipeline_bench 2000000 2 4 6, three runs
+pipeline: gateway, engine and client on logical CPUs 2, 4 and 6 (one per physical core); three runs
+
+pipeline: gateway -> engine -> client, 2000000 requests per run
+
+run                             M req/s   p50 ns   p90 ns   p99 ns    p99.9   max us
+steady 100k/s                      0.10      295      591   120831  1212415   2677.2
+steady 100k/s + journal            0.10      391      687    83967  2555903   3552.9
+steady 1000k/s                     1.00      295   176127  7995391 12845055  13838.6
+steady 1000k/s + journal           1.00      295     2239   112639   835583   2490.5
+flat out                           7.79        -        -        -        -        -
+flat out                           8.08        -        -        -        -        -
+flat out                           7.67        -        -        -        -        -
+
+every run: the client saw exactly the reports the engine sent
+
+pipeline: gateway -> engine -> client, 2000000 requests per run
+
+run                             M req/s   p50 ns   p90 ns   p99 ns    p99.9   max us
+steady 100k/s                      0.10      295      487    60415  1933311   3716.5
+steady 100k/s + journal            0.10      391      687  1032191 10747903  11023.8
+steady 1000k/s                     1.00      295      487    24063  2686975   4442.2
+steady 1000k/s + journal           1.00      295     1695   112639  1998847   3461.9
+flat out                           8.44        -        -        -        -        -
+flat out                           6.92        -        -        -        -        -
+flat out                           6.62        -        -        -        -        -
+
+every run: the client saw exactly the reports the engine sent
+
+pipeline: gateway -> engine -> client, 2000000 requests per run
+
+run                             M req/s   p50 ns   p90 ns   p99 ns    p99.9   max us
+steady 100k/s                      0.10      295      591    50175  3080191   5114.1
+steady 100k/s + journal            0.10      391      591    30207  2818047   4695.6
+steady 1000k/s                     1.00      295    96255  5373951  9699327   9866.1
+steady 1000k/s + journal           1.00      503  4587519 15990783 23592959  24560.4
+flat out                           6.02        -        -        -        -        -
+flat out                           6.13        -        -        -        -        -
+flat out                           6.08        -        -        -        -        -
+
+every run: the client saw exactly the reports the engine sent
