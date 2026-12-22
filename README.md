@@ -22,7 +22,8 @@ start to lose money?
    days it was not tuned on, every strategy loses money before fees, at every quote delay from 0 to 100 ms. The
    formula earns $1.52 per bitcoin on the spread when it trades, and the price then moves $8.11 against it within
    ten seconds. Widening no longer helps, because real orders that reach further from the mid move the price more:
-   $21.56 per bitcoin for the widest quotes, against $7.23 at the best price.
+   $21.56 per bitcoin for the widest quotes, against $7.23 at the best price. Stepping back from one-sided flow
+   cuts the loss per hour by 94% only by trading 94% less: per bitcoin it loses the same.
 
 The formula's inventory rule also defends well against informed traders: it breaks even when 57% of orders are
 informed, against 16% for quotes that ignore inventory. The full story is in [paper/paper.pdf](paper/paper.pdf).
@@ -114,9 +115,17 @@ Settings are chosen on 14-15 December and tested on 16-18 December. Strict rule,
 | Strategy | Bitcoin per hour | Spread earned | Move against within 10 s | Net | Rebate needed |
 |---|---|---|---|---|---|
 | Quote the best bid and ask | 5.15 | 1.32 | 7.23 | -6.04 | 1.35 bp |
+| ... stepping back from one-sided flow | 0.33 | 0.03 | 6.21 | -6.05 | 1.35 bp |
 | Formula | 5.58 | 1.52 | 8.11 | -7.58 | 1.70 bp |
 | Symmetric | 4.31 | 2.15 | 8.56 | -10.46 | 2.34 bp |
 | Widened by measured impact | 0.02 | 13.57 | 21.56 | -7.85 | 1.75 bp |
+
+Every strategy loses money before fees. A quote at the best price fills under the strict rule only when an order
+sweeps through it, and those orders move the price. The fifth row tests the usual defence: pull the quote on the side
+being hit when buyers or sellers lead by more than a set amount over a recent window, or for a cooldown after an
+order walks through several price levels (51 settings tried on the tuning days). It cuts the loss per hour from
+$31.09 to $1.99, but only by trading 94% less. Per bitcoin it loses the same, because the fills it keeps are still
+sweeps it could not see coming.
 
 Every delay and both fill rules are in [results/replay_summary.txt](results/replay_summary.txt), and every hour in
 [results/replay_hours.csv](results/replay_hours.csv).
