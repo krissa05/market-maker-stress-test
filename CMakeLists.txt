@@ -35,7 +35,7 @@ foreach(i RANGE 3)                                 # one test per scenario, so c
   add_test(NAME differential_${i} COMMAND test_differential 300000 ${i})
 endforeach()
 
-foreach(a extract_quiet_hours calibrate experiments make_charts animate replay)
+foreach(a extract_quiet_hours calibrate experiments make_charts animate replay replay_long)
   add_executable(${a} apps/${a}.cpp)
   target_link_libraries(${a} Threads::Threads)
 endforeach()

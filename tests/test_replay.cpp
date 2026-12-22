@@ -2,6 +2,7 @@
 #include "check.hpp"
 #include "random.hpp"
 #include "replay.hpp"
+#include "replay_runs.hpp"
 #include <sstream>
 
 void prices_are_read_exactly() {
@@ -143,6 +144,29 @@ void one_sided_flow_pulls_the_ask() {
     CHECK(fills_after_push(push, f) == 1);
 }
 
+void walk_forward_tests_each_day_once() {
+    const auto f = walk_forward(30, 14, 7);
+    CHECK(f.size() == 2);
+    CHECK(f[0].tune_begin == 0 && f[0].test_begin == 14 && f[0].test_end == 21);
+    CHECK(f[1].tune_begin == 7 && f[1].test_begin == 21 && f[1].test_end == 28);
+    CHECK(walk_forward(20, 14, 7).empty());
+    const auto g = walk_forward(204, 14, 7);                     // the six-month run: test days never repeat
+    CHECK(g.size() == 27 && g.back().test_end == 203);
+    for (std::size_t i = 1; i < g.size(); ++i) CHECK(g[i].test_begin == g[i - 1].test_end);
+}
+void day_volatility_from_five_minute_returns() {
+    constexpr long long step = 300000000;
+    std::vector<RealOrder> flat, zigzag;
+    for (long long k = 0; k <= 20; ++k) {
+        flat.push_back({k * step + 1000000, 1, 10000, 10000, 1});
+        const long long p = k % 2 ? 10100 : 10000;          // up 1%, down again, every five minutes
+        zigzag.push_back({k * step + 1000000, 1, p, p, 1});
+    }
+    CHECK(day_volatility(flat) == 0);
+    CHECK(std::abs(day_volatility(zigzag) - std::log(1.01) * std::sqrt(365.0 * 288)) < 1e-9);
+    CHECK(day_volatility(std::vector<RealOrder>{}) == 0);
+}
+
 int main() {
     run("prices_are_read_exactly", prices_are_read_exactly);
     run("lines_of_one_order_are_merged", lines_of_one_order_are_merged);
@@ -154,6 +178,8 @@ int main() {
     run("calibration_recovers_the_reach", calibration_recovers_the_reach);
     run("a_sweep_pulls_the_side_it_hit", a_sweep_pulls_the_side_it_hit);
     run("one_sided_flow_pulls_the_ask", one_sided_flow_pulls_the_ask);
+    run("walk_forward_tests_each_day_once", walk_forward_tests_each_day_once);
+    run("day_volatility_from_five_minute_returns", day_volatility_from_five_minute_returns);
     if (g_failures) std::printf("%d checks failed\n", g_failures); else std::printf("all passed\n");
     return g_failures != 0;
 }
