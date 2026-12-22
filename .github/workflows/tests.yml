@@ -15,3 +15,22 @@ jobs:
       - run: sudo sysctl vm.mmap_rnd_bits=28
       - run: cmake -S . -B build -DTSAN=ON && cmake --build build -j4 --target test_pipeline
       - run: ./build/test_pipeline
+  bench:
+    # Speed on a Linux machine, where the slow tail can be measured: a Windows laptop pauses WSL's cores.
+    # GitHub's runners are shared virtual machines, so the numbers vary from run to run; every run is kept.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build && cmake --build build -j4 --target bench pipeline_bench
+      - name: run the benchmarks
+        run: |
+          { echo "$(lscpu | grep 'Model name' | sed 's/  */ /g'), $(nproc) CPUs"; echo; } > bench.txt
+          taskset -c 1 ./build/bench 5 >> bench.txt
+          echo >> bench.txt
+          for i in 1 2 3; do ./build/pipeline_bench 2000000 1 2 3 >> bench.txt; echo >> bench.txt; done
+          cat bench.txt
+          { echo '```'; cat bench.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench-linux
+          path: bench.txt
