@@ -96,12 +96,19 @@ writes every request to a journal before handling it, and replaying the journal 
 that running on threads changes nothing but timing (the client's fingerprint of every report equals the
 single-threaded engine's), and CI runs them under the thread sanitizer as well.
 
-With the three threads on separate physical cores of the laptop, a request takes a median of 295 ns from the
-gateway to the client's answer, at 100,000 or 1,000,000 requests a second, and 391 ns with the journal at the lower
-rate. Flat out, the pipeline handles 6 to 8 million requests a second. The slow tail is not a property of the code
-on this machine: the p99 ranged from 24 µs to 8 ms between identical runs, because Windows pauses the virtual
-machine's cores while other programs run. Measuring it properly needs a Linux machine with isolated cores. Every run
-is in [results/bench_laptop.txt](results/bench_laptop.txt).
+Latency is measured from the moment the gateway sends a request to the moment the client reads the answer:
+
+| Machine | Rate | p50 | p99 | p99.9 | Flat out |
+|---|---|---|---|---|---|
+| Linux, 4-CPU GitHub runner (Xeon 6975P-C) | 1,000,000 a second | 559-591 ns | 1.4-1.5 µs | 3.6-5.8 µs | 3.6-4.9 M a second |
+| same, writing the journal | 1,000,000 a second | 559-623 ns | 2.0-2.1 µs | 5.0-9.5 µs | |
+| Windows laptop under WSL2 (i5-10300H) | 1,000,000 a second | 295 ns | 24 µs to 8 ms | | 6-8 M a second |
+
+Three runs each. The Linux runner is a shared virtual machine without isolated cores, so its tail is an upper
+bound; it runs in CI on every push ([results/bench_github_linux.txt](results/bench_github_linux.txt)). On the laptop
+the median is faster, but Windows pauses the virtual machine's cores while other programs run, so the tail swings
+by a factor of a hundred between identical runs and says nothing about the code
+([results/bench_laptop.txt](results/bench_laptop.txt)).
 
 ## Replay on real trades
 

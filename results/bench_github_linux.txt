@@ -1,0 +1,64 @@
+GitHub Actions runner, ubuntu-24.04, run 8a5dd5f (CI job 'bench'): a shared virtual machine, no isolated cores
+book: taskset -c 1 ./build/bench 5; pipeline: ./build/pipeline_bench 2000000 1 2 3, three runs
+
+Model name: Intel(R) Xeon(R) 6975P-C, 4 CPUs
+
+clock cost included in latencies: 19 ns; medians of 5 runs of 2000000 events
+
+handbook mix (538405 live at the end)
+book                          M ev/s  p50 ns  p99 ns   p99.9  speedup allocs/event
+map + list                     10.58     101     362     572     1.0x         1.04
+array + pool, std hash         22.34      61     203     506     2.1x         0.50
+array + pool, flat hash        27.53      41     144     293     2.6x         0.00
+
+steady, 1k live orders (906 live at the end)
+book                          M ev/s  p50 ns  p99 ns   p99.9  speedup allocs/event
+map + list                     13.06      96     264     385     1.0x         1.17
+array + pool, std hash         27.35      55     240     339     2.1x         0.56
+array + pool, flat hash        41.39      42     158     217     3.2x         0.00
+
+steady, 100k live orders (99993 live at the end)
+book                          M ev/s  p50 ns  p99 ns   p99.9  speedup allocs/event
+map + list                      7.08     147     452     795     1.0x         1.21
+array + pool, std hash         11.48      80     530    1095     1.6x         0.56
+array + pool, flat hash        23.44      49     267     441     3.3x         0.00
+
+pipeline: gateway -> engine -> client, 2000000 requests per run
+
+run                             M req/s   p50 ns   p90 ns   p99 ns    p99.9   max us
+steady 100k/s                      0.10      559      783     1375     2495     78.9
+steady 100k/s + journal            0.10      559      815     3007     4735    123.9
+steady 1000k/s                     1.00      559      783     1439     4223     41.5
+steady 1000k/s + journal           1.00      591      847     1951     8959     43.8
+flat out                           4.44        -        -        -        -        -
+flat out                           4.55        -        -        -        -        -
+flat out                           4.91        -        -        -        -        -
+
+every run: the client saw exactly the reports the engine sent
+
+pipeline: gateway -> engine -> client, 2000000 requests per run
+
+run                             M req/s   p50 ns   p90 ns   p99 ns    p99.9   max us
+steady 100k/s                      0.10      591      815     1375     2367    114.8
+steady 100k/s + journal            0.10      623      847     3007     4031     34.3
+steady 1000k/s                     1.00      591      815     1503     3647    224.4
+steady 1000k/s + journal           1.00      623      879     2111     4991     85.4
+flat out                           3.79        -        -        -        -        -
+flat out                           3.86        -        -        -        -        -
+flat out                           3.60        -        -        -        -        -
+
+every run: the client saw exactly the reports the engine sent
+
+pipeline: gateway -> engine -> client, 2000000 requests per run
+
+run                             M req/s   p50 ns   p90 ns   p99 ns    p99.9   max us
+steady 100k/s                      0.10      559      783     8063     9983     45.3
+steady 100k/s + journal            0.10      559      783     2879     4479     40.6
+steady 1000k/s                     1.00      559      783     1439     5759    109.1
+steady 1000k/s + journal           1.00      559      847     2111     9471    131.3
+flat out                           3.95        -        -        -        -        -
+flat out                           3.76        -        -        -        -        -
+flat out                           3.78        -        -        -        -        -
+
+every run: the client saw exactly the reports the engine sent
+
