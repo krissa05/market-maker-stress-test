@@ -94,6 +94,57 @@ template <class Book> void invalid_orders_are_rejected() {
     CHECK(f.empty() && b.size() == 1 && b.best_ask() == 101);
 }
 
+template <class Book> void ioc_remainder_is_dropped() {
+    auto b = make<Book>(); Fills f;
+    b.limit({1, S, 101, 3}, f);
+    CHECK(b.submit({2, B, 102, 5}, Tif::Ioc, f));
+    CHECK((f == Fills{{1, 2, 101, 3}}) && b.size() == 0 && b.best_bid() == 0);
+    f.clear();
+    CHECK(b.submit({3, B, 100, 5}, Tif::Ioc, f) && f.empty() && b.size() == 0);   // nothing to trade: nothing rests
+}
+template <class Book> void fok_trades_in_full_or_not_at_all() {
+    auto b = make<Book>(); Fills f;
+    b.limit({1, S, 101, 3}, f); b.limit({2, S, 102, 3}, f); b.limit({3, S, 104, 9}, f);
+    CHECK(!b.submit({4, B, 103, 7}, Tif::Fok, f));                      // only 6 at 103 or better
+    CHECK(f.empty() && b.size() == 3);
+    CHECK(b.submit({5, B, 103, 6}, Tif::Fok, f));
+    CHECK((f == Fills{{1, 5, 101, 3}, {2, 5, 102, 3}}) && b.size() == 1 && b.best_ask() == 104);
+}
+template <class Book> void post_only_never_takes() {
+    auto b = make<Book>(); Fills f;
+    b.limit({1, S, 101, 3}, f);
+    CHECK(!b.submit({2, B, 101, 1}, Tif::PostOnly, f) && !b.submit({2, B, 105, 1}, Tif::PostOnly, f));
+    CHECK(b.submit({2, B, 100, 1}, Tif::PostOnly, f));
+    CHECK(f.empty() && b.best_bid() == 100 && b.best_ask() == 101 && b.size() == 2);
+}
+template <class Book> void smaller_modify_keeps_place_and_other_modifies_lose_it() {
+    auto b = make<Book>(); Fills f;
+    b.limit({1, S, 101, 5}, f); b.limit({2, S, 101, 5}, f); b.limit({3, S, 101, 5}, f);
+    CHECK(b.modify(1, 101, 2, f));                                       // smaller: still first
+    CHECK(b.modify(2, 101, 9, f));                                       // larger: now behind 3
+    CHECK(f.empty());
+    b.market({9, B, 0, 20}, f);
+    CHECK((f == Fills{{1, 9, 101, 2}, {3, 9, 101, 5}, {2, 9, 101, 9}}));
+    CHECK(!b.modify(1, 101, 1, f) && !b.modify(77, 101, 1, f));         // gone, or never existed
+}
+template <class Book> void modify_to_a_crossing_price_trades() {
+    auto b = make<Book>(); Fills f;
+    b.limit({1, S, 101, 2}, f); b.limit({2, B, 99, 5}, f);
+    CHECK(b.modify(2, 101, 5, f));
+    CHECK((f == Fills{{1, 2, 101, 2}}) && b.best_bid() == 101 && b.best_ask() == 0);
+    CHECK(!b.modify(2, 101, 0, f));                                      // quantity must stay positive
+}
+template <class Book> void self_trade_cancels_the_resting_order() {
+    auto b = make<Book>(); Fills f;
+    b.limit({1, S, 101, 2, 7}, f); b.limit({2, S, 101, 2, 8}, f); b.limit({3, S, 102, 2, 7}, f);
+    b.market({4, B, 0, 3, 7}, f);                                        // owner 7 meets its own orders 1 and 3
+    CHECK((f == Fills{{1, 4, 101, 0}, {2, 4, 101, 2}, {3, 4, 102, 0}}) && b.size() == 0);
+    f.clear();
+    b.limit({5, S, 101, 2, 7}, f);
+    CHECK(!b.submit({6, B, 101, 2, 7}, Tif::Fok, f) && b.size() == 1);   // its own order does not count
+    CHECK(b.submit({6, B, 101, 2}, Tif::Fok, f) && (f == Fills{{5, 6, 101, 2}}));   // anonymous: trades
+}
+
 template <class Book> void all_rules(const char* name) {
     std::printf("-- %s\n", name);
 #define T(t) run(#t, t<Book>)
@@ -103,6 +154,9 @@ template <class Book> void all_rules(const char* name) {
     T(partial_fill_keeps_queue_position); T(cancel_from_front_middle_and_back);
     T(cancelling_last_order_moves_best_price); T(cancel_of_unknown_or_dead_order_fails);
     T(invalid_orders_are_rejected);
+    T(ioc_remainder_is_dropped); T(fok_trades_in_full_or_not_at_all); T(post_only_never_takes);
+    T(smaller_modify_keeps_place_and_other_modifies_lose_it); T(modify_to_a_crossing_price_trades);
+    T(self_trade_cancels_the_resting_order);
 #undef T
 }
 
