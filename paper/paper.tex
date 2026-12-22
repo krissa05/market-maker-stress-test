@@ -1,0 +1,116 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,booktabs,graphicx,xcolor}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[colorlinks,linkcolor=black,citecolor=black,urlcolor=blue!60!black]{hyperref}
+\graphicspath{{../results/charts/}}
+\input{../results/numbers.tex}
+\newcommand{\chart}[3]{\begin{figure}[tb]\centering\includegraphics[width=0.86\textwidth]{#1}\caption{#2}\label{#3}\end{figure}}
+
+\title{Does the Textbook Market Maker Survive?\\\large A stress test of the Avellaneda--Stoikov formula on a C++ exchange}
+\author{Krissa Gandhi}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent Avellaneda and Stoikov (2008) derived the best prices for a market maker to quote when orders arrive independently and nobody trading with it knows where the price is going. I switch these assumptions off one at a time, using order clustering and price impact estimated from ten hours of Bitcoin trades on Binance, and run the strategies both in the formula's own world and on a limit order book exchange written in C++. In its own world the formula halves risk, as published. When the market is tight, fitted order flow removes \TightRealDrop\% of its profit, and most of that comes from price impact, not clustering. The formula starts to lose money once its half-spread falls below \SpreadBreakEven{} of the typical price move per order. One change recovers almost a quarter of the loss: adding the average price move that follows an order, which the strategy measures for itself, to each side of the quote. This raises risk-adjusted profit by \TunedGainPercent\% on unseen random seeds. On the exchange the advantage shrinks as price steps get coarser, and disappears at the coarsest step tested.
+\end{abstract}
+
+\section{Introduction}
+A market maker always offers to buy slightly below the current price and to sell slightly above it, and earns the difference. It faces two dangers. \emph{Inventory risk}: the price may move while it holds a position. \emph{Adverse selection}: the people who choose to trade with it may know more than it does.
+
+The formula of Avellaneda and Stoikov \cite{as2008} is the standard answer to the first danger. It leaves out the second. Its orders arrive as independent Poisson processes, and an order tells you nothing about the next price. Real orders come in bursts \cite{bacry2015}, and prices move with the order flow \cite{kyle1985}, partly because some traders are informed \cite{gm1985}.
+
+This paper asks which of these missing pieces matters most, and at what point the formula stops making money. Its contribution is a controlled comparison. Every strategy meets exactly the same orders and prices, the assumptions are switched off one at a time, the size of each departure is estimated from real trades, and the results are repeated on a working exchange, where quotes sit on whole price steps and wait in a queue.
+
+\section{Data}
+The data are Binance's public files of aggregated BTC/USDT spot trades \cite{binance} for 14--18 December 2026. For each day I keep the two neighbouring hours with the fewest orders, because an order rate that drifts through the day can look like clustering. Trades on the same side in the same millisecond are merged into one market order, since one large order appears as several trades. This leaves between 22,775 and 29,231 orders per day. The first hour of each pair is used for fitting and the second only for testing. The files contain trades, not quotes, so the bid--ask spread is not observed.
+
+\section{Method}
+\paragraph{The formula.} Let $s$ be the mid-price, $q$ the inventory, $\sigma$ the volatility, $\gamma$ the risk aversion and $T-t$ the time left. Orders reach a quote at distance $\delta$ from the mid at rate $A e^{-k\delta}$. The strategy quotes symmetrically around a \emph{reservation price} $r$, with a total spread of $\delta^a+\delta^b$:
+\begin{equation}
+r = s - q\gamma\sigma^2(T-t), \qquad \delta^a+\delta^b = \gamma\sigma^2(T-t) + \frac{2}{\gamma}\ln\Bigl(1+\frac{\gamma}{k}\Bigr).
+\end{equation}
+I use the original parameters, $\sigma=2$, $A=140$, $\gamma=0.1$ and $T=1$. The benchmark is a \emph{symmetric} strategy with the same spread that ignores its inventory.
+
+\paragraph{Two markets.} The original $k=1.5$ gives a half-spread at the close of \PaperSpreadInMoves{} times $\sigma/\sqrt{2A}$, the typical price move per order. That is a very wide market, in which almost any strategy makes money. I therefore also use a \emph{tight} market with $k=6$, where the half-spread is \TightSpreadInMoves{} moves, and later vary $k$ continuously.
+
+\paragraph{Clustered orders.} Buy and sell orders follow a two-sided Hawkes process \cite{hawkes1971}. Each order raises the rate of further orders on its own side and on the other side, and the effect fades at speed $\beta$:
+\begin{equation}
+\lambda_{\text{buy}}(t) = \frac{\mu}{2} + \beta\sum_{t_i<t} e^{-\beta(t-t_i)}\bigl(n_{\text{self}}\mathbf{1}_{i\,\text{buy}} + n_{\text{cross}}\mathbf{1}_{i\,\text{sell}}\bigr).
+\end{equation}
+It is simulated by Ogata's thinning \cite{ogata1981} and fitted by maximum likelihood, with a recursion that makes each evaluation linear in the number of orders. Fitting simulated data recovers all known parameters within 10\%.
+
+\paragraph{Price impact.} Each order moves the mid-price permanently in its own direction by $I$. Its size is set by $R^2$, the share of price variance that goes together with net order flow in ten-second windows:
+\begin{equation}
+I = \sigma\sqrt{\frac{R^2}{2A}}\,\bigl(1-n_{\text{self}}+n_{\text{cross}}\bigr).
+\end{equation}
+The random part of the price is reduced to match, so total volatility stays at $\sigma$. Impact therefore adds adverse selection without adding noise.
+
+\paragraph{Informed traders.} Separately, a share of the orders comes from traders who know the price 10\% of a session ahead. They trade in the right direction and accept any quote that is better than that future price.
+
+\paragraph{The exchange.} The matching engine keeps price--time priority. If other makers offer equal depth at every price and order sizes are exponential, an order reaches distance $\delta$ with probability $e^{-k\delta}$, exactly as the formula assumes. The exchange therefore approaches the formula's world as price steps shrink, and any difference comes from price steps and queues. The engine was checked against a slow reference model on 2.4 million random events.
+
+\paragraph{Measuring performance.} Each result uses \Sessions{} sessions (half as many for the informed-trader and exchange experiments). \emph{Risk-adjusted profit} is the mean minus $\gamma/2$ times the variance, approximately what the formula maximises. Brackets hold 95\% confidence intervals.
+
+\section{Results}
+\paragraph{The published result holds.} In the textbook world the formula earns \TextFormulaMean{} with a standard deviation of \TextFormulaSd, against \TextSymMean{} and \TextSymSd{} for symmetric quotes. The standard deviation falls to \SdRatio{} [\SdRatioLow, \SdRatioHigh] of the benchmark's.
+
+\paragraph{Real orders are clustered.} Averaged over the five days, each order triggers \Branching{} further orders, nearly all on its own side. On the held-out hours the Hawkes model beats Poisson by \HawkesGainLow{} to \HawkesGainHigh{} log-likelihood units per order. It is not a complete description: the Kolmogorov--Smirnov distance on held-out data is \KsLow{} to \KsHigh, and with this many orders the test still rejects the model on every day. Order flow accounts for \FlowRTwo{} of price variance on average, ranging from \FlowRTwoLow{} to \FlowRTwoHigh.
+
+\begin{table}[tb]\centering
+\caption{Mean profit of the formula as assumptions are switched off. ``Fitted flow'' is clustering and price impact together. The informed share of 30\% is a scenario, not an estimate.}\label{tab:one}
+\begin{tabular}{lrrrr}\toprule
+& \multicolumn{2}{c}{Wide market ($k=1.5$)} & \multicolumn{2}{c}{Tight market ($k=6$)}\\
+World & Profit & Lost & Profit & Lost\\\midrule
+Textbook & \WideTextMean & & \TightTextMean & \\
+Clustered orders & \WideClusteredMean & \WideClusteredDrop\% & \TightClusteredMean & \TightClusteredDrop\%\\
+Price impact & \WideImpactMean & \WideImpactDrop\% & \TightImpactMean & \TightImpactDrop\%\\
+Fitted flow (both) & \WideRealMean & \WideRealDrop\% & \TightRealMean & \TightRealDrop\%\\
+30\% informed & \WideInformedMean & \WideInformedDrop\% & \TightInformedMean & \TightInformedDrop\%\\\bottomrule
+\end{tabular}\end{table}
+
+\paragraph{Price impact is the assumption that matters.} Table~\ref{tab:one} switches the assumptions off one at a time. In the paper's wide market the formula survives everything tested. In the tight market, clustering costs \TightClusteredDrop\% of profit and price impact \TightImpactDrop\%. Fitting the order flow to each day separately gives a mean profit between \DayLow{} and \DayHigh, against \TightTextMean{} in the textbook world, so the conclusion does not depend on one day.
+
+\chart{headline_spread}{Mean profit as the market gets tighter. Shaded bands, mostly thinner than the lines, are 95\% intervals.}{fig:spread}
+
+\paragraph{There is a tightness at which the formula fails.} Figure~\ref{fig:spread} varies the spread. With textbook orders the formula always makes money. With fitted order flow it breaks even at a half-spread of \SpreadBreakEven{} [\SpreadBreakEvenLow, \SpreadBreakEvenHigh] typical price moves, and loses money below that. The reason is simple: every trade earns the spread but gives back the price impact, and the formula never charges for the second.
+
+\chart{informed_break_even}{Mean profit in the tight market as the share of informed orders rises.}{fig:informed}
+
+\paragraph{Inventory control protects against informed traders.} Figure~\ref{fig:informed} shows that the formula breaks even when \FormulaBreakEven\% [\FormulaBreakEvenLow, \FormulaBreakEvenHigh] of orders are informed. Symmetric quotes fail at \SymmetricBreakEven\%. Informed traders keep pushing the same way until the price has moved, and a strategy that shades its quotes against its inventory steps out of their way without knowing that they exist. The formula's break-even share barely changes when they see half as far (\FormulaBreakEvenShort\%) or twice as far (\FormulaBreakEvenLong\%) ahead.
+
+\chart{improvements}{Gain from each change on its own, in the tight market with fitted order flow.}{fig:improve}
+
+\paragraph{One repair is enough.} I tried four changes to the formula, tuned on one set of seeds and tested on another (Figure~\ref{fig:improve}): widening the spread by the average price move that follows an order, leaning the quotes with recent order flow, pausing one side during bursts, and capping the inventory. The strategy measures the price move itself and is never told the true impact. Widening raises risk-adjusted profit from \TunedFormula{} to \TunedImproved, a gain of \TunedGain{} [\TunedGainLow, \TunedGainHigh]. The best multiple of the measured move was \BestWiden, which is what theory suggests: charge exactly what an order costs you. Leaning helps a little on its own but adds nothing once the spread is right, and the other two changes do nothing useful here. In a market twice as tight, the formula averages $\VeryTightFormula$ per session and the improved strategy \VeryTightImproved. In the textbook world, where there is no impact to charge for, it matches the formula.
+
+\chart{exchange}{The same strategies on the matching engine, for different price steps.}{fig:exchange}
+
+\paragraph{On the exchange.} At a price step of 0.02 both strategies lose about \ExchangeRealImprovedTradesLost\% of their trades to rounding and the queue (Figure~\ref{fig:exchange}). The improved strategy still leads, \ExchangeRealImproved{} against \ExchangeRealFormula, but by less than in the formula's world (\ExchangeRealImprovedNoBook{} against \ExchangeRealFormulaNoBook). As steps get coarser, rounding quotes away from the mid already widens the spread for everyone. At a step of 0.10 the two strategies earn the same.
+
+\section{Limitations}
+\begin{itemize}\setlength\itemsep{2pt}
+\item \textbf{The markets are simulated.} Clustering and impact come from real trades, but the price, the other market makers and the way orders reach the book are models. The profits are not forecasts.
+\item \textbf{Real Bitcoin trading is far tighter than anything tested.} The price typically moved about \$\DollarMovePerOrder{} per order in these hours, while the smallest price step is one cent. The results suggest the unmodified formula would fail there, but do not measure by how much.
+\item \textbf{Correlation is not only impact.} Some of the link between flow and price runs the other way, with traders reacting to price moves. The estimated impact is therefore closer to an upper bound.
+\item \textbf{The strategies know $\sigma$, $A$ and $k$}, and there are no fees and no delays.
+\item \textbf{One Hawkes kernel is too simple.} The fit is rejected on held-out data, and a sum of several decay speeds would describe the bursts better.
+\item \textbf{Five quiet days} say little about busy or stressed markets.
+\end{itemize}
+
+\section{Conclusion}
+The formula solves the problem that it sets itself, and its inventory rule turns out to be a good defence even against informed traders. What it depends on most is that trades do not move the price. That assumption is harmless when spreads are wide and fatal when they are tight. A strategy that measures how far the price moves after each order, and charges for it, recovers almost a quarter of the lost profit in the tight market and stays profitable where the formula does not.
+
+\begin{thebibliography}{9}\setlength\itemsep{1pt}
+\bibitem{as2008} M. Avellaneda and S. Stoikov (2008). High-frequency trading in a limit order book. \emph{Quantitative Finance} 8(3), 217--224.
+\bibitem{bacry2015} E. Bacry, I. Mastromatteo and J.-F. Muzy (2015). Hawkes processes in finance. \emph{Market Microstructure and Liquidity} 1(1).
+\bibitem{binance} Binance. Public data archive, BTCUSDT spot aggregate trades. \url{https://data.binance.vision}
+\bibitem{gm1985} L. Glosten and P. Milgrom (1985). Bid, ask and transaction prices in a specialist market with heterogeneously informed traders. \emph{Journal of Financial Economics} 14(1), 71--100.
+\bibitem{hawkes1971} A. G. Hawkes (1971). Spectra of some self-exciting and mutually exciting point processes. \emph{Biometrika} 58(1), 83--90.
+\bibitem{kyle1985} A. S. Kyle (1985). Continuous auctions and insider trading. \emph{Econometrica} 53(6), 1315--1335.
+\bibitem{ogata1981} Y. Ogata (1981). On Lewis' simulation method for point processes. \emph{IEEE Transactions on Information Theory} 27(1), 23--31.
+\end{thebibliography}
+\end{document}

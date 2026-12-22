@@ -1,0 +1,43 @@
+cmake_minimum_required(VERSION 3.16)
+project(market_maker_stress_test CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+include_directories(src)
+add_compile_options(-Wall -Wextra -Wpedantic -Wshadow)
+
+# Tests always run with sanitizers; the benchmark never does.
+set(SAN -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all)
+find_package(Threads REQUIRED)
+enable_testing()
+foreach(t test_rules test_differential test_hawkes test_market)
+  add_executable(${t} tests/${t}.cpp)
+  target_compile_options(${t} PRIVATE ${SAN})
+  target_link_options(${t} PRIVATE -fsanitize=address,undefined)
+  target_link_libraries(${t} Threads::Threads)
+endforeach()
+add_test(NAME rules COMMAND test_rules)
+add_test(NAME hawkes COMMAND test_hawkes)
+add_test(NAME market COMMAND test_market)
+foreach(i RANGE 3)                                 # one test per scenario, so ctest -j runs them together
+  add_test(NAME differential_${i} COMMAND test_differential 300000 ${i})
+endforeach()
+
+foreach(a extract_quiet_hours calibrate experiments make_charts animate)
+  add_executable(${a} apps/${a}.cpp)
+  target_link_libraries(${a} Threads::Threads)
+endforeach()
+
+add_executable(bench bench/bench.cpp)
+target_compile_options(bench PRIVATE -O3 -march=native)
+
+# Optional: needs the valgrind headers. No -march=native, which Valgrind may not support.
+include(CheckIncludeFileCXX)
+check_include_file_cxx(valgrind/cachegrind.h HAVE_CACHEGRIND)
+if(HAVE_CACHEGRIND)
+  add_executable(cache_misses bench/cache_misses.cpp)
+  target_compile_options(cache_misses PRIVATE -O2)
+endif()

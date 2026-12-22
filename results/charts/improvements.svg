@@ -1,0 +1,41 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 760 440' font-family='Helvetica, Arial, sans-serif'>
+<rect width='760' height='440' fill='#ffffff'/>
+<text x='24' y='26' fill='#191919' font-size='17' text-anchor='start' font-weight='600'>Charging for the learned price impact is the change that matters</text>
+<text x='24' y='47' fill='#666666' font-size='13' text-anchor='start'>Gain in risk-adjusted profit over the formula, flow fitted to Binance, unseen seeds, 95% intervals</text>
+<line x1='72' y1='384' x2='730' y2='384' stroke='#e6e6e6' stroke-width='1'/>
+<text x='64' y='388' fill='#666666' font-size='12' text-anchor='end'>-0.5</text>
+<line x1='72' y1='338' x2='730' y2='338' stroke='#9c9c9c' stroke-width='1'/>
+<text x='64' y='342' fill='#666666' font-size='12' text-anchor='end'>0</text>
+<line x1='72' y1='292' x2='730' y2='292' stroke='#e6e6e6' stroke-width='1'/>
+<text x='64' y='296' fill='#666666' font-size='12' text-anchor='end'>0.5</text>
+<line x1='72' y1='246' x2='730' y2='246' stroke='#e6e6e6' stroke-width='1'/>
+<text x='64' y='250' fill='#666666' font-size='12' text-anchor='end'>1</text>
+<line x1='72' y1='200' x2='730' y2='200' stroke='#e6e6e6' stroke-width='1'/>
+<text x='64' y='204' fill='#666666' font-size='12' text-anchor='end'>1.5</text>
+<line x1='72' y1='154' x2='730' y2='154' stroke='#e6e6e6' stroke-width='1'/>
+<text x='64' y='158' fill='#666666' font-size='12' text-anchor='end'>2</text>
+<line x1='72' y1='108' x2='730' y2='108' stroke='#e6e6e6' stroke-width='1'/>
+<text x='64' y='112' fill='#666666' font-size='12' text-anchor='end'>2.5</text>
+<text x='401' y='428' fill='#666666' font-size='13' text-anchor='middle'></text>
+<text x='24' y='96' fill='#666666' font-size='13' text-anchor='start'>Gain</text>
+<path fill='#257de0' d='M142.25 338 V183.166 q0 -4 4 -4 H162.25 q4 0 4 4 V338 Z'/>
+<line x1='154.25' y1='182.468' x2='154.25' y2='175.865' stroke='#191919' stroke-width='1.5'/>
+<text x='154.25' y='168.865' fill='#191919' font-size='12' text-anchor='middle'>1.73</text>
+<path fill='#257de0' d='M306.75 338 V311.554 q0 -4 4 -4 H326.75 q4 0 4 4 V338 Z'/>
+<line x1='318.75' y1='309.544' x2='318.75' y2='305.565' stroke='#191919' stroke-width='1.5'/>
+<text x='318.75' y='298.565' fill='#191919' font-size='12' text-anchor='middle'>0.33</text>
+<path fill='#257de0' d='M471.25 338 V338 q0 -0.520529 0.520529 -0.520529 H494.729 q0.520529 0 0.520529 0.520529 V338 Z'/>
+<line x1='483.25' y1='337.939' x2='483.25' y2='337.02' stroke='#191919' stroke-width='1.5'/>
+<text x='483.25' y='330.02' fill='#191919' font-size='12' text-anchor='middle'>0.01</text>
+<path fill='#257de0' d='M635.75 338 V338 q0 0.276771 0.276771 0.276771 H659.473 q0.276771 0 0.276771 -0.276771 V338 Z'/>
+<line x1='647.75' y1='338.368' x2='647.75' y2='338.185' stroke='#191919' stroke-width='1.5'/>
+<text x='647.75' y='331' fill='#191919' font-size='12' text-anchor='middle'>0.00</text>
+<text x='154.25' y='404' fill='#666666' font-size='12' text-anchor='middle'>Widen by</text>
+<text x='154.25' y='420' fill='#666666' font-size='12' text-anchor='middle'>estimated impact</text>
+<text x='318.75' y='404' fill='#666666' font-size='12' text-anchor='middle'>Lean with</text>
+<text x='318.75' y='420' fill='#666666' font-size='12' text-anchor='middle'>the flow</text>
+<text x='483.25' y='404' fill='#666666' font-size='12' text-anchor='middle'>Pause in</text>
+<text x='483.25' y='420' fill='#666666' font-size='12' text-anchor='middle'>bursts</text>
+<text x='647.75' y='404' fill='#666666' font-size='12' text-anchor='middle'>Cap</text>
+<text x='647.75' y='420' fill='#666666' font-size='12' text-anchor='middle'>inventory</text>
+</svg>

@@ -1,0 +1,31 @@
+world,change,mean_profit,sd_profit,risk_adjusted,gain,gain_low,gain_high
+tight fitted flow (tuned here),formula,5.09259,2.37402,4.81082,0,0,0
+tight fitted flow (tuned here),widen by estimated impact,6.80891,2.33091,6.53728,1.72646,1.69057,1.76234
+tight fitted flow (tuned here),lean with the flow,5.39068,2.23139,5.14175,0.33093,0.309304,0.352555
+tight fitted flow (tuned here),pause in bursts,5.0927,2.3505,4.81648,0.00565792,0.000667451,0.0106484
+tight fitted flow (tuned here),cap inventory,5.08966,2.37434,4.80782,-0.00300838,-0.00400122,-0.00201553
+tight fitted flow (tuned here),improved (widen by estimated impact),6.80891,2.33091,6.53728,1.72646,1.69057,1.76234
+wide fitted flow,formula,52.0476,8.03738,48.8179,0,0,0
+wide fitted flow,widen by estimated impact,53.204,8.38615,49.688,0.870112,0.800998,0.939226
+wide fitted flow,lean with the flow,52.2244,8.07746,48.9625,0.144585,0.102289,0.18688
+wide fitted flow,pause in bursts,51.6338,7.9426,48.4799,-0.338054,-0.357241,-0.318867
+wide fitted flow,cap inventory,51.8708,8.0454,48.6347,-0.183178,-0.200483,-0.165873
+wide fitted flow,improved (widen by estimated impact),53.204,8.38615,49.688,0.870112,0.800998,0.939226
+very tight fitted flow,formula,-0.389584,1.59312,-0.516473,0,0,0
+very tight fitted flow,widen by estimated impact,1.38377,1.29852,1.29947,1.81594,1.7866,1.84528
+very tight fitted flow,lean with the flow,-0.0412688,1.4072,-0.140269,0.376204,0.357992,0.394416
+very tight fitted flow,pause in bursts,-0.367088,1.57641,-0.491328,0.0251449,0.0217419,0.0285479
+very tight fitted flow,cap inventory,-0.389729,1.59319,-0.516628,-0.000155254,-0.000363483,5.29754e-05
+very tight fitted flow,improved (widen by estimated impact),1.38377,1.29852,1.29947,1.81594,1.7866,1.84528
+tight textbook,formula,12.7836,2.37871,12.5008,0,0,0
+tight textbook,widen by estimated impact,12.7861,2.39225,12.5,-0.000747291,-0.00839588,0.0069013
+tight textbook,lean with the flow,12.78,2.37842,12.4972,-0.00358799,-0.00546988,-0.00170611
+tight textbook,pause in bursts,12.7836,2.37871,12.5008,0,0,0
+tight textbook,cap inventory,12.7835,2.37858,12.5006,-0.000125801,-0.000228682,-2.29196e-05
+tight textbook,improved (widen by estimated impact),12.7861,2.39225,12.5,-0.000747291,-0.00839588,0.0069013
+tight 30% informed,formula,10.0232,3.68118,9.34573,0,0,0
+tight 30% informed,widen by estimated impact,10.4103,3.63626,9.74927,0.403544,0.388316,0.418772
+tight 30% informed,lean with the flow,10.008,3.67504,9.33273,-0.0130042,-0.0175825,-0.00842586
+tight 30% informed,pause in bursts,10.0232,3.68118,9.34573,0,0,0
+tight 30% informed,cap inventory,10.1125,3.52766,9.49034,0.144614,0.125666,0.163562
+tight 30% informed,improved (widen by estimated impact),10.4103,3.63626,9.74927,0.403544,0.388316,0.418772

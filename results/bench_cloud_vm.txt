@@ -1,0 +1,20 @@
+Intel Xeon @ 2.30GHz (4-core cloud virtual machine, Linux, g++ 13.3 -O3 -march=native), pinned to one core
+clock cost included in latencies: 19 ns; medians of 5 runs of 2000000 events
+
+handbook mix (538405 live at the end)
+book                          M ev/s  p50 ns  p99 ns   p99.9  speedup allocs/event
+map + list                      4.93     104     935    1378     1.0x         1.04
+array + pool, std hash         13.96      63     493    1351     2.8x         0.50
+array + pool, flat hash        21.57      43     208    1168     4.4x         0.00
+
+steady, 1k live orders (906 live at the end)
+book                          M ev/s  p50 ns  p99 ns   p99.9  speedup allocs/event
+map + list                     12.57      94     297     458     1.0x         1.17
+array + pool, std hash         25.57      60     251     413     2.0x         0.56
+array + pool, flat hash        36.09      43     183     368     2.9x         0.00
+
+steady, 100k live orders (99993 live at the end)
+book                          M ev/s  p50 ns  p99 ns   p99.9  speedup allocs/event
+map + list                      3.86     237    1290    2810     1.0x         1.21
+array + pool, std hash          7.14     134    1428    3650     1.9x         0.56
+array + pool, flat hash        13.02      56     685    1252     3.4x         0.00

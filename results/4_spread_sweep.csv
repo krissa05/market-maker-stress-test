@@ -1,0 +1,34 @@
+k,half_spread_in_moves,world,strategy,mean_profit,low,high
+1.5,5.39968,textbook,formula,63.9513,63.8077,64.0949
+1.5,5.39968,fitted flow,formula,52.0476,51.89,52.2051
+1.5,5.39968,fitted flow,improved,53.204,53.0397,53.3684
+2,4.08208,textbook,formula,46.7803,46.6694,46.8913
+2,4.08208,fitted flow,formula,35.6057,35.4883,35.723
+2,4.08208,fitted flow,improved,36.8684,36.7448,36.992
+3,2.74339,textbook,formula,29.6453,29.5663,29.7243
+3,2.74339,fitted flow,formula,19.6196,19.5393,19.6999
+3,2.74339,fitted flow,improved,21.0909,21.0068,21.1751
+4,2.06593,textbook,formula,21.2011,21.1385,21.2638
+4,2.06593,fitted flow,formula,12.0609,11.998,12.1237
+4,2.06593,fitted flow,improved,13.6314,13.5668,13.696
+6,1.38294,textbook,formula,12.7836,12.737,12.8303
+6,1.38294,fitted flow,formula,5.09259,5.04606,5.13913
+6,1.38294,fitted flow,improved,6.80891,6.76323,6.8546
+8,1.03934,textbook,formula,8.56141,8.52358,8.59924
+8,1.03934,fitted flow,formula,2.01064,1.97185,2.04944
+8,1.03934,fitted flow,improved,3.81828,3.78228,3.85427
+10,0.832504,textbook,formula,6.10327,6.07049,6.13606
+10,0.832504,fitted flow,formula,0.454509,0.4202,0.488818
+10,0.832504,fitted flow,improved,2.26235,2.23258,2.29211
+12,0.694328,textbook,formula,4.55032,4.52147,4.57916
+12,0.694328,fitted flow,formula,-0.389584,-0.42081,-0.358359
+12,0.694328,fitted flow,improved,1.38377,1.35832,1.40922
+16,0.521285,textbook,formula,2.76269,2.73877,2.7866
+16,0.521285,fitted flow,formula,-1.13328,-1.16048,-1.10608
+16,0.521285,fitted flow,improved,0.585006,0.565594,0.604418
+20,0.417288,textbook,formula,1.83229,1.81171,1.85286
+20,0.417288,fitted flow,formula,-1.33979,-1.36423,-1.31536
+20,0.417288,fitted flow,improved,0.257336,0.241939,0.272732
+24,0.347884,textbook,formula,1.29877,1.28052,1.31703
+24,0.347884,fitted flow,formula,-1.35701,-1.37947,-1.33454
+24,0.347884,fitted flow,improved,0.117426,0.105021,0.12983

@@ -1,0 +1,66 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 760 440' font-family='Helvetica, Arial, sans-serif'>
+<rect width='760' height='440' fill='#ffffff'/>
+<text x='24' y='26' fill='#191919' font-size='17' text-anchor='start' font-weight='600'>The formula loses money in tight markets once orders behave like Binance orders</text>
+<text x='24' y='47' fill='#666666' font-size='13' text-anchor='start'>Mean profit per simulated session</text>
+<line x1='72' y1='384' x2='730' y2='384' stroke='#e6e6e6' stroke-width='1'/>
+<text x='64' y='388' fill='#666666' font-size='12' text-anchor='end'>-2</text>
+<line x1='72' y1='349.5' x2='730' y2='349.5' stroke='#9c9c9c' stroke-width='1'/>
+<text x='64' y='353.5' fill='#666666' font-size='12' text-anchor='end'>0</text>
+<line x1='72' y1='315' x2='730' y2='315' stroke='#e6e6e6' stroke-width='1'/>
+<text x='64' y='319' fill='#666666' font-size='12' text-anchor='end'>2</text>
+<line x1='72' y1='280.5' x2='730' y2='280.5' stroke='#e6e6e6' stroke-width='1'/>
+<text x='64' y='284.5' fill='#666666' font-size='12' text-anchor='end'>4</text>
+<line x1='72' y1='246' x2='730' y2='246' stroke='#e6e6e6' stroke-width='1'/>
+<text x='64' y='250' fill='#666666' font-size='12' text-anchor='end'>6</text>
+<line x1='72' y1='211.5' x2='730' y2='211.5' stroke='#e6e6e6' stroke-width='1'/>
+<text x='64' y='215.5' fill='#666666' font-size='12' text-anchor='end'>8</text>
+<line x1='72' y1='177' x2='730' y2='177' stroke='#e6e6e6' stroke-width='1'/>
+<text x='64' y='181' fill='#666666' font-size='12' text-anchor='end'>10</text>
+<line x1='72' y1='142.5' x2='730' y2='142.5' stroke='#e6e6e6' stroke-width='1'/>
+<text x='64' y='146.5' fill='#666666' font-size='12' text-anchor='end'>12</text>
+<line x1='72' y1='108' x2='730' y2='108' stroke='#e6e6e6' stroke-width='1'/>
+<text x='64' y='112' fill='#666666' font-size='12' text-anchor='end'>14</text>
+<text x='113.125' y='404' fill='#666666' font-size='12' text-anchor='middle'>0.4</text>
+<text x='230.625' y='404' fill='#666666' font-size='12' text-anchor='middle'>0.6</text>
+<text x='348.125' y='404' fill='#666666' font-size='12' text-anchor='middle'>0.8</text>
+<text x='465.625' y='404' fill='#666666' font-size='12' text-anchor='middle'>1</text>
+<text x='583.125' y='404' fill='#666666' font-size='12' text-anchor='middle'>1.2</text>
+<text x='700.625' y='404' fill='#666666' font-size='12' text-anchor='middle'>1.4</text>
+<text x='401' y='428' fill='#666666' font-size='13' text-anchor='middle'>Half-spread at the close, in typical price moves per order (tighter to the left)</text>
+<text x='24' y='96' fill='#666666' font-size='13' text-anchor='start'>Profit</text>
+<rect x='72' y='60' width='12' height='12' rx='3' fill='#257de0'/>
+<text x='90' y='71' fill='#191919' font-size='13' text-anchor='start'>Formula, textbook orders</text>
+<rect x='286.8' y='60' width='12' height='12' rx='3' fill='#f47230'/>
+<text x='304.8' y='71' fill='#191919' font-size='13' text-anchor='start'>Formula, flow fitted to Binance</text>
+<rect x='552' y='60' width='12' height='12' rx='3' fill='#00b894'/>
+<text x='570' y='71' fill='#191919' font-size='13' text-anchor='start'>Improved, flow fitted to Binance</text>
+<path fill='#257de0' fill-opacity='0.12' d='M690.602 128.177 488.737 201.163 367.221 243.653 286.043 270.509 184.38 301.431 123.282 317.538 82.5069 326.781 82.5069 327.411 123.282 318.248 184.38 302.256 286.043 271.505 367.221 244.784 488.737 202.468 690.602 129.787 Z'/>
+<polyline fill='none' stroke='#257de0' stroke-width='2' stroke-linejoin='round' stroke-linecap='round' points='690.602,128.983 488.737,201.816 367.221,244.219 286.043,271.007 184.38,301.844 123.282,317.893 82.5069,327.096 '/>
+<circle cx='690.602' cy='128.983' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='488.737' cy='201.816' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='367.221' cy='244.219' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='286.043' cy='271.007' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='184.38' cy='301.844' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='123.282' cy='317.893' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='82.5069' cy='327.096' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<path fill='#00b894' fill-opacity='0.12' d='M690.602 231.258 488.737 283.014 367.221 309.961 286.043 325.191 184.38 339.074 123.282 344.795 82.5069 347.26 82.5069 347.688 123.282 345.327 184.38 339.744 286.043 326.069 367.221 310.988 488.737 284.256 690.602 232.834 Z'/>
+<polyline fill='none' stroke='#00b894' stroke-width='2' stroke-linejoin='round' stroke-linecap='round' points='690.602,232.046 488.737,283.635 367.221,310.474 286.043,325.63 184.38,339.409 123.282,345.061 82.5069,347.474 '/>
+<circle cx='690.602' cy='232.046' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='488.737' cy='283.635' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='367.221' cy='310.474' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='286.043' cy='325.63' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='184.38' cy='339.409' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='123.282' cy='345.061' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='82.5069' cy='347.474' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<path fill='#f47230' fill-opacity='0.12' d='M690.602 260.85 488.737 314.147 367.221 341.068 286.043 355.682 184.38 368.58 123.282 372.19 82.5069 372.521 82.5069 373.296 123.282 373.033 184.38 369.518 286.043 356.759 367.221 342.252 488.737 315.486 690.602 262.455 Z'/>
+<polyline fill='none' stroke='#f47230' stroke-width='2' stroke-linejoin='round' stroke-linecap='round' points='690.602,261.653 488.737,314.816 367.221,341.66 286.043,356.22 184.38,369.049 123.282,372.611 82.5069,372.908 '/>
+<circle cx='690.602' cy='261.653' r='4' fill='#f47230' stroke='#ffffff' stroke-width='2'/>
+<circle cx='488.737' cy='314.816' r='4' fill='#f47230' stroke='#ffffff' stroke-width='2'/>
+<circle cx='367.221' cy='341.66' r='4' fill='#f47230' stroke='#ffffff' stroke-width='2'/>
+<circle cx='286.043' cy='356.22' r='4' fill='#f47230' stroke='#ffffff' stroke-width='2'/>
+<circle cx='184.38' cy='369.049' r='4' fill='#f47230' stroke='#ffffff' stroke-width='2'/>
+<circle cx='123.282' cy='372.611' r='4' fill='#f47230' stroke='#ffffff' stroke-width='2'/>
+<circle cx='82.5069' cy='372.908' r='4' fill='#f47230' stroke='#ffffff' stroke-width='2'/>
+<line x1='323.51' x2='323.51' y1='108' y2='384' stroke='#666666' stroke-width='1.5' stroke-dasharray='6 4'/>
+<text x='331.51' y='135.6' fill='#191919' font-size='13' text-anchor='start'>Formula breaks even at 0.76</text>
+</svg>

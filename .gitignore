@@ -1,0 +1,7 @@
+build/
+data/
+results/1_textbook_profits.csv
+paper/*.aux
+paper/*.log
+paper/*.out
+results/charts/*.pdf

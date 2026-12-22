@@ -1,0 +1,83 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 760 440' font-family='Helvetica, Arial, sans-serif'>
+<rect width='760' height='440' fill='#ffffff'/>
+<text x='24' y='26' fill='#191919' font-size='17' text-anchor='start' font-weight='600'>Managing inventory is what protects against informed traders</text>
+<text x='24' y='47' fill='#666666' font-size='13' text-anchor='start'>Mean profit in the tight market when informed traders see 10% of a session ahead</text>
+<line x1='72' y1='384' x2='730' y2='384' stroke='#e6e6e6' stroke-width='1'/>
+<text x='64' y='388' fill='#666666' font-size='12' text-anchor='end'>-30</text>
+<line x1='72' y1='328.8' x2='730' y2='328.8' stroke='#e6e6e6' stroke-width='1'/>
+<text x='64' y='332.8' fill='#666666' font-size='12' text-anchor='end'>-20</text>
+<line x1='72' y1='273.6' x2='730' y2='273.6' stroke='#e6e6e6' stroke-width='1'/>
+<text x='64' y='277.6' fill='#666666' font-size='12' text-anchor='end'>-10</text>
+<line x1='72' y1='218.4' x2='730' y2='218.4' stroke='#9c9c9c' stroke-width='1'/>
+<text x='64' y='222.4' fill='#666666' font-size='12' text-anchor='end'>0</text>
+<line x1='72' y1='163.2' x2='730' y2='163.2' stroke='#e6e6e6' stroke-width='1'/>
+<text x='64' y='167.2' fill='#666666' font-size='12' text-anchor='end'>10</text>
+<line x1='72' y1='108' x2='730' y2='108' stroke='#e6e6e6' stroke-width='1'/>
+<text x='64' y='112' fill='#666666' font-size='12' text-anchor='end'>20</text>
+<text x='72' y='404' fill='#666666' font-size='12' text-anchor='middle'>0</text>
+<text x='154.25' y='404' fill='#666666' font-size='12' text-anchor='middle'>10</text>
+<text x='236.5' y='404' fill='#666666' font-size='12' text-anchor='middle'>20</text>
+<text x='318.75' y='404' fill='#666666' font-size='12' text-anchor='middle'>30</text>
+<text x='401' y='404' fill='#666666' font-size='12' text-anchor='middle'>40</text>
+<text x='483.25' y='404' fill='#666666' font-size='12' text-anchor='middle'>50</text>
+<text x='565.5' y='404' fill='#666666' font-size='12' text-anchor='middle'>60</text>
+<text x='647.75' y='404' fill='#666666' font-size='12' text-anchor='middle'>70</text>
+<text x='730' y='404' fill='#666666' font-size='12' text-anchor='middle'>80</text>
+<text x='401' y='428' fill='#666666' font-size='13' text-anchor='middle'>Share of orders from informed traders, %</text>
+<text x='24' y='96' fill='#666666' font-size='13' text-anchor='start'>Profit</text>
+<polyline fill='none' stroke='#257de0' stroke-width='2' stroke-linejoin='round' stroke-linecap='round' points='72,147.768 113.125,147.574 154.25,147.942 195.375,149.349 236.5,152.394 277.625,156.6 318.75,162.725 359.875,170.851 401,180.444 442.125,191.284 483.25,202.77 524.375,214.736 565.5,226.947 606.625,238.925 647.75,250.845 688.875,262.678 730,274.404 '/>
+<circle cx='72' cy='147.768' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='113.125' cy='147.574' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='154.25' cy='147.942' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='195.375' cy='149.349' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='236.5' cy='152.394' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='277.625' cy='156.6' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='318.75' cy='162.725' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='359.875' cy='170.851' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='401' cy='180.444' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='442.125' cy='191.284' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='483.25' cy='202.77' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='524.375' cy='214.736' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='565.5' cy='226.947' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='606.625' cy='238.925' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='647.75' cy='250.845' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='688.875' cy='262.678' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<circle cx='730' cy='274.404' r='4' fill='#257de0' stroke='#ffffff' stroke-width='2'/>
+<text x='528.49' y='246' fill='#191919' font-size='13' text-anchor='end'>breaks even at 57%</text>
+<polyline fill='none' stroke='#f47230' stroke-width='2' stroke-linejoin='round' stroke-linecap='round' points='72,136.257 113.125,161.722 154.25,186.641 195.375,211.947 236.5,237.052 277.625,262.944 318.75,288.47 359.875,313.633 401,339.169 442.125,364.575 '/>
+<circle cx='72' cy='136.257' r='4' fill='#f47230' stroke='#ffffff' stroke-width='2'/>
+<circle cx='113.125' cy='161.722' r='4' fill='#f47230' stroke='#ffffff' stroke-width='2'/>
+<circle cx='154.25' cy='186.641' r='4' fill='#f47230' stroke='#ffffff' stroke-width='2'/>
+<circle cx='195.375' cy='211.947' r='4' fill='#f47230' stroke='#ffffff' stroke-width='2'/>
+<circle cx='236.5' cy='237.052' r='4' fill='#f47230' stroke='#ffffff' stroke-width='2'/>
+<circle cx='277.625' cy='262.944' r='4' fill='#f47230' stroke='#ffffff' stroke-width='2'/>
+<circle cx='318.75' cy='288.47' r='4' fill='#f47230' stroke='#ffffff' stroke-width='2'/>
+<circle cx='359.875' cy='313.633' r='4' fill='#f47230' stroke='#ffffff' stroke-width='2'/>
+<circle cx='401' cy='339.169' r='4' fill='#f47230' stroke='#ffffff' stroke-width='2'/>
+<circle cx='442.125' cy='364.575' r='4' fill='#f47230' stroke='#ffffff' stroke-width='2'/>
+<text x='197.721' y='265.32' fill='#191919' font-size='13' text-anchor='end'>breaks even at 16%</text>
+<polyline fill='none' stroke='#00b894' stroke-width='2' stroke-linejoin='round' stroke-linecap='round' points='72,147.774 113.125,147.469 154.25,147.669 195.375,148.791 236.5,151.485 277.625,155.119 318.75,160.598 359.875,167.987 401,176.791 442.125,186.868 483.25,197.487 524.375,208.622 565.5,220.156 606.625,231.465 647.75,242.791 688.875,254.182 730,265.485 '/>
+<circle cx='72' cy='147.774' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='113.125' cy='147.469' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='154.25' cy='147.669' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='195.375' cy='148.791' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='236.5' cy='151.485' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='277.625' cy='155.119' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='318.75' cy='160.598' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='359.875' cy='167.987' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='401' cy='176.791' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='442.125' cy='186.868' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='483.25' cy='197.487' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='524.375' cy='208.622' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='565.5' cy='220.156' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='606.625' cy='231.465' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='647.75' cy='242.791' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='688.875' cy='254.182' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='730' cy='265.485' r='4' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<rect x='72' y='60' width='12' height='12' rx='3' fill='#257de0'/>
+<text x='90' y='71' fill='#191919' font-size='13' text-anchor='start'>Formula</text>
+<rect x='164.4' y='60' width='12' height='12' rx='3' fill='#f47230'/>
+<text x='182.4' y='71' fill='#191919' font-size='13' text-anchor='start'>Symmetric quotes</text>
+<rect x='321.6' y='60' width='12' height='12' rx='3' fill='#00b894'/>
+<text x='339.6' y='71' fill='#191919' font-size='13' text-anchor='start'>Improved strategy</text>
+</svg>

@@ -1,0 +1,3 @@
+world,strategy,mean_profit,mean_low,mean_high,sd_profit,worst_5pct,loss_probability,sd_inventory,trades,spread_earned,inventory_result,risk_adjusted,risk_adjusted_low,risk_adjusted_high,markout_0.005,markout_0.02,markout_0.05,markout_0.1,markout_0.2
+textbook,symmetric,68.0047,67.7111,68.2983,14.978,44.6524,0.0004,9.68025,91.876,68.0193,-0.0145705,56.7887,56.2675,57.31,0.74031,0.74006,0.74028,0.741134,0.740981
+textbook,formula,63.9513,63.8077,64.0949,7.32754,52.0217,0,3.44325,98.3122,63.9627,-0.0113853,61.2669,61.1094,61.4245,0.650567,0.650213,0.650263,0.650644,0.65013
