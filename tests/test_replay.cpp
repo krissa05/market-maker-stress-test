@@ -110,6 +110,39 @@ void calibration_recovers_the_reach() {
     CHECK(c.k > 25 && c.k < 60 && c.sigma > 0 && c.orders > 1000);
 }
 
+// The flow filter. The touch is 100.00 / 100.01, we join it with no delay, and buyers then push up.
+double fills_after_push(const std::vector<RealOrder>& push, FlowFilter f) {
+    std::vector<RealOrder> d;
+    for (int i = 0; i < 5; ++i) { d.push_back({i * 10, -1, 10000, 10000, 1}); d.push_back({i * 10 + 5, 1, 10001, 10001, 1}); }
+    d.insert(d.end(), push.begin(), push.end());
+    ReplayOptions o; o.join_touch = true; o.latency_us = 0; o.unit = 1; o.filter = f;
+    return replay_hour(d, 0, d.size(), Calibration{1, 1, 100}, Settings{}, o).fills;
+}
+void a_sweep_pulls_the_side_it_hit() {
+    // A buyer walks from 100.01 to 100.03 and takes our ask; a second buyer walks on from 100.03.
+    const std::vector<RealOrder> push{{50, 1, 10001, 10003, 1}, {60, 1, 10003, 10004, 1}};
+    FlowFilter f; f.pull_on_sweep = true; f.cooldown_us = 100;
+    CHECK(fills_after_push(push, FlowFilter{}) == 2);   // no filter: we sell to both
+    CHECK(fills_after_push(push, f) == 1);              // the first sweep still hits us, then the ask is pulled
+    // Quotes are decided at each order, so a pulled ask returns at the first order after the cooldown.
+    f.cooldown_us = 5;
+    CHECK(fills_after_push(push, f) == 1);              // no order between 55 and 60: still pulled at 60
+    const std::vector<RealOrder> with_seller{{50, 1, 10001, 10003, 1}, {57, -1, 10000, 10000, 1}, {60, 1, 10003, 10004, 1}};
+    CHECK(fills_after_push(with_seller, f) == 2);       // the seller at 57 brings the ask back in time
+}
+void one_sided_flow_pulls_the_ask() {
+    // Three buyers at the touch (no fill), then one that trades through our ask.
+    const std::vector<RealOrder> push{{50, 1, 10001, 10001, 1}, {51, 1, 10001, 10001, 1},
+                                      {52, 1, 10001, 10001, 1}, {53, 1, 10001, 10002, 1}};
+    FlowFilter f; f.window_us = 1000; f.max_imbalance = 2.5;
+    CHECK(fills_after_push(push, FlowFilter{}) == 1);
+    CHECK(fills_after_push(push, f) == 0);              // buyers lead by 3 bitcoin, above the limit of 2.5
+    f.max_imbalance = 3.5;
+    CHECK(fills_after_push(push, f) == 1);
+    f.max_imbalance = 2.5; f.window_us = 2;             // a short window forgets the first buyers
+    CHECK(fills_after_push(push, f) == 1);
+}
+
 int main() {
     run("prices_are_read_exactly", prices_are_read_exactly);
     run("lines_of_one_order_are_merged", lines_of_one_order_are_merged);
@@ -119,6 +152,8 @@ int main() {
     run("a_filled_side_is_gone_until_requoted", a_filled_side_is_gone_until_requoted);
     run("markouts_see_adverse_selection", markouts_see_adverse_selection);
     run("calibration_recovers_the_reach", calibration_recovers_the_reach);
+    run("a_sweep_pulls_the_side_it_hit", a_sweep_pulls_the_side_it_hit);
+    run("one_sided_flow_pulls_the_ask", one_sided_flow_pulls_the_ask);
     if (g_failures) std::printf("%d checks failed\n", g_failures); else std::printf("all passed\n");
     return g_failures != 0;
 }

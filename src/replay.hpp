@@ -18,6 +18,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <istream>
 #include <span>
 #include <stdexcept>
@@ -123,12 +124,27 @@ inline Calibration calibrate(std::span<const RealOrder> hour, long long tick) {
     return {std::sqrt(var), n / reach, n};                 // k: reach is roughly exponential with mean 1/k
 }
 
+// Steps back from one-sided flow, as market makers do to avoid trading with better-informed orders.
+//   - imbalance: buyers minus sellers over the last `window_us`, in bitcoin. Above `max_imbalance` the ask
+//     is pulled (buyers are pushing the price up); below minus that, the bid.
+//   - sweeps: an order that walked through more than one price level pulls the side it hit for `cooldown_us`.
+// The decision uses only orders already seen, and a pulled quote still takes `latency` to leave the book.
+// Quotes are decided at each order, so a pulled side returns at the first order after its cooldown.
+struct FlowFilter {
+    long long window_us = 0;                              // 0: no imbalance rule
+    double max_imbalance = 0;                             // bitcoin
+    bool pull_on_sweep = false;
+    long long cooldown_us = 0;
+    bool on() const { return window_us > 0 || pull_on_sweep; }
+};
+
 struct ReplayOptions {
     long long tick = 1;                                   // cents
     double unit = 0.001;                                  // bitcoin per quote
     long long latency_us = 1000;                          // from deciding a quote to it being live
     bool fill_on_touch = false;
     bool join_touch = false;                              // baseline: always quote the best bid and ask
+    FlowFilter filter;
 };
 
 constexpr std::array<long long, 3> kReplayMarkouts{1000000, 10000000, 60000000};   // 1 s, 10 s, 60 s
@@ -163,8 +179,11 @@ inline HourResult replay_hour(std::span<const RealOrder> day, std::size_t begin,
     double cash = 0, inventory = 0;
     struct Fill { long long us; int side; double price, units; };
     std::vector<Fill> fills;
+    std::deque<std::pair<long long, double>> flow;        // (time, signed bitcoin) inside the filter's window
+    double imbalance = 0;
+    long long pull_ask_until = -1, pull_bid_until = -1;
 
-    const auto decide = [&](double t) {
+    const auto decide = [&](double t, long long now) {
         Quotes q;
         if (!touch.known()) return q;
         if (opt.join_touch) {
@@ -177,6 +196,11 @@ inline HourResult replay_hour(std::span<const RealOrder> day, std::size_t begin,
             // Post-only: a quote that would cross is moved back to the touch instead of trading.
             if (q.bid) q.bid = std::min(q.bid, touch.ask() - opt.tick);
             if (q.ask) q.ask = std::max(q.ask, touch.bid() + opt.tick);
+        }
+        if (opt.filter.on()) {
+            const FlowFilter& f = opt.filter;
+            if (now < pull_ask_until || (f.window_us > 0 && imbalance > f.max_imbalance)) q.ask = 0;
+            if (now < pull_bid_until || (f.window_us > 0 && imbalance < -f.max_imbalance)) q.bid = 0;
         }
         if (settings.max_inventory > 0 && inventory >= settings.max_inventory) q.bid = 0;
         if (settings.max_inventory > 0 && inventory <= -settings.max_inventory) q.ask = 0;
@@ -206,9 +230,19 @@ inline HourResult replay_hour(std::span<const RealOrder> day, std::size_t begin,
             }
         }
         touch.update(o);
+        if (opt.filter.window_us > 0) {
+            flow.emplace_back(o.us, o.side * o.qty);
+            imbalance += o.side * o.qty;
+            while (!flow.empty() && flow.front().first <= o.us - opt.filter.window_us) {
+                imbalance -= flow.front().second;
+                flow.pop_front();
+            }
+        }
+        if (opt.filter.pull_on_sweep && o.last != o.first)
+            (o.side > 0 ? pull_ask_until : pull_bid_until) = o.us + opt.filter.cooldown_us;
         const double t = (double)(o.us - start) / kHourUs;
         strategy.on_market_order(t, o.side, mid_before);
-        const Quotes next = decide(t);
+        const Quotes next = decide(t, o.us);
         if (opt.latency_us == 0) live = next;
         else { pending = next; pending_at = o.us + opt.latency_us; }
     }

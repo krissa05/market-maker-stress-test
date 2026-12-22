@@ -29,7 +29,7 @@ Day load(const std::string& path) {
     return d;
 }
 
-struct Candidate { std::string strategy; Settings s; bool touch; };
+struct Candidate { std::string strategy; Settings s; bool touch; FlowFilter f{}; };
 
 constexpr double kSecond = 1.0 / 3600;                    // the strategies count time in hours here
 
@@ -37,6 +37,18 @@ std::vector<Candidate> candidates() {
     std::vector<Candidate> out;
     Settings base; base.markout_delay = kSecond; base.memory = 10 * kSecond;
     {   Settings s = base; s.max_inventory = 10; out.push_back({"join the touch", s, true}); }
+    // The touch, stepping back from one-sided flow: an imbalance rule, a sweep rule, or both.
+    {   Settings s = base; s.max_inventory = 10;
+        const long long windows[] = {100000, 1000000, 5000000};
+        const double limits[] = {0.5, 2, 5, 20};
+        const long long cooldowns[] = {100000, 1000000, 5000000};
+        for (long long w : windows) for (double m : limits) {
+            FlowFilter f; f.window_us = w; f.max_imbalance = m;
+            out.push_back({"step back from toxic flow", s, true, f});
+            for (long long c : cooldowns) { f.pull_on_sweep = true; f.cooldown_us = c; out.push_back({"step back from toxic flow", s, true, f}); }
+        }
+        for (long long c : cooldowns) { FlowFilter f; f.pull_on_sweep = true; f.cooldown_us = c; out.push_back({"step back from toxic flow", s, true, f}); }
+    }
     for (double g : {1e-6, 3e-6, 1e-5, 3e-5, 1e-4, 3e-4, 1e-3, 3e-3}) {
         Settings s = base; s.gamma = g;
         out.push_back({"formula", s, false});
@@ -55,6 +67,7 @@ std::vector<Candidate> candidates() {
 // Hourly results of one candidate over some days, run on all cores.
 std::vector<HourResult> run_days(const std::vector<Day>& days, const Candidate& c, ReplayOptions o) {
     o.join_touch = c.touch;
+    o.filter = c.f;
     std::vector<std::vector<HourResult>> each(days.size());
     {   std::vector<std::jthread> t;
         for (std::size_t i = 0; i < days.size(); ++i) t.emplace_back([&, i] { each[i] = replay_day(days[i].orders, c.s, o); });
@@ -120,7 +133,8 @@ int main(int argc, char** argv) {
     if (!csv || !sum || !tex) { std::fprintf(stderr, "cannot write to results/\n"); return 1; }
     const auto macro = [&](const std::string& name, double v, int digits) { std::fprintf(tex, "\\newcommand{\\%s}{%.*f}\n", name.c_str(), digits, v); };
     const std::map<std::string, std::string> short_name{{"formula", "Formula"}, {"join the touch", "Touch"},
-                                                        {"symmetric", "Symmetric"}, {"widen by impact", "Widen"}};
+                                                        {"symmetric", "Symmetric"}, {"widen by impact", "Widen"},
+                                                        {"step back from toxic flow", "StepBack"}};
     std::size_t test_orders = 0;
     for (const Day& d : testing) test_orders += d.orders.size();
     macro("ReplayTestDays", (double)testing.size(), 0);
@@ -134,10 +148,14 @@ int main(int argc, char** argv) {
     both("quote size %.3f BTC, one-cent tick, each hour calibrated on the hour before\n\n", opt.unit);
     for (const auto& [name, chosen] : best) {
         const Settings& s = chosen.first.s;
-        if (chosen.first.touch) both("%-16s chosen: inventory cap %g (nothing to tune)\n", name.c_str(), s.max_inventory);
-        else both("%-16s chosen: gamma %g, widen %g, inventory cap %g\n", name.c_str(), s.gamma, s.widen, s.max_inventory);
+        const FlowFilter& f = chosen.first.f;
+        if (f.on()) both("%-26s chosen: inventory cap %g, imbalance window %lld ms limit %g BTC, sweep cooldown %lld ms%s\n",
+                         name.c_str(), s.max_inventory, f.window_us / 1000, f.max_imbalance, f.cooldown_us / 1000,
+                         f.pull_on_sweep ? "" : " (sweep rule off)");
+        else if (chosen.first.touch) both("%-26s chosen: inventory cap %g (nothing to tune)\n", name.c_str(), s.max_inventory);
+        else both("%-26s chosen: gamma %g, widen %g, inventory cap %g\n", name.c_str(), s.gamma, s.widen, s.max_inventory);
     }
-    both("\n%-16s %-7s %7s %8s %9s %8s | %8s %8s %8s %8s %8s | %9s\n", "strategy", "fills", "delay", "BTC/hour",
+    both("\n%-26s %-7s %7s %8s %9s %8s | %8s %8s %8s %8s %8s | %9s\n", "strategy", "fills", "delay", "BTC/hour",
          "$ / hour", "+-95%", "spread", "1s", "10s", "60s", "net", "break-even");
     for (bool on_touch : {false, true})
         for (long long latency : {0LL, 1000LL, 10000LL, 100000LL}) {
@@ -158,7 +176,7 @@ int main(int argc, char** argv) {
                     macro(n + "LossPerHour", -m.value, 2);
                     macro(n + "BtcPerHour", btc / (double)hours.size(), 3);
                 }
-                both("%-16s %-7s %5lldms %8.3f %9.3f %8.3f | %8.2f %8.2f %8.2f %8.2f %8.2f | %7.4fbp\n", name.c_str(),
+                both("%-26s %-7s %5lldms %8.3f %9.3f %8.3f | %8.2f %8.2f %8.2f %8.2f %8.2f | %7.4fbp\n", name.c_str(),
                      on_touch ? "touch" : "through", latency / 1000, btc / (double)hours.size(),
                      m.value, m.value - m.low, per_btc(t.spread, btc), per_btc(t.markout[0], btc),
                      per_btc(t.markout[1], btc), per_btc(t.markout[2], btc), per_btc(t.profit, btc), bps(t.profit, t.notional));
