@@ -11,6 +11,7 @@ ctest --test-dir build -j"$(nproc)" --output-on-failure
 
 if bash scripts/download_data.sh; then
     ./build/calibrate results data/quiet-*.csv
+    ./build/replay --tune 2 data/BTCUSDT-aggTrades-*.zip
 else
     echo "Could not download the Binance data. Using the saved fit in results/calibration.csv."
 fi
