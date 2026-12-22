@@ -1,152 +1,277 @@
-\documentclass[11pt,a4paper]{article}
-\usepackage[margin=2.5cm]{geometry}
-\usepackage{amsmath,booktabs,graphicx,xcolor}
-\usepackage[T1]{fontenc}
-\usepackage{lmodern,microtype}
-\usepackage[colorlinks,linkcolor=black,citecolor=black,urlcolor=blue!60!black]{hyperref}
-\hypersetup{pdfauthor={Krissa Gandhi},pdftitle={Does the Textbook Market Maker Survive?}}
+\documentclass[conference,letterpaper]{IEEEtran}
+\IEEEoverridecommandlockouts
+% IEEE conference template conventions: Times, 10 pt, two columns, IEEE reference style.
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdfauthor={Krissa Gandhi},pdftitle={Does the Textbook Market Maker Survive? A Stress Test of the Avellaneda-Stoikov Formula on a C++ Exchange}}
 \graphicspath{{../results/charts/}}
 \input{../results/numbers.tex}
 \input{../results/replay_numbers.tex}
 \input{../results/replay_long_numbers.tex}
-\newcommand{\chart}[3]{\begin{figure}[tb]\centering\includegraphics[width=0.86\textwidth]{#1}\caption{#2}\label{#3}\end{figure}}
-
-\title{Does the Textbook Market Maker Survive?\\\large A stress test of the Avellaneda--Stoikov formula on a C++ exchange}
-\author{Krissa Gandhi}
-\date{December 2026}
 
 \begin{document}
+
+\title{Does the Textbook Market Maker Survive?\\A Stress Test of the Avellaneda--Stoikov Formula on a C++ Exchange}
+
+\author{\IEEEauthorblockN{Krissa Gandhi}
+\IEEEauthorblockA{\textit{Ahmedabad University}\\
+Ahmedabad, India\\
+\url{https://github.com/krissa05/market-maker-stress-test}}
+}
+
 \maketitle
 
 \begin{abstract}
-\noindent Avellaneda and Stoikov (2008) derived the best prices for a market maker to quote when orders arrive independently and nobody trading with it knows where the price is going. I switch these assumptions off one at a time, using order clustering and price impact estimated from ten hours of Bitcoin trades on Binance, and run the strategies both in the formula's own world and on a limit order book exchange written in C++. In its own world the formula halves risk, as published. When the market is tight, fitted order flow removes \TightRealDrop\% of its profit, and most of that comes from price impact, not clustering. The formula starts to lose money once its half-spread falls below \SpreadBreakEven{} of the typical price move per order. One change recovers almost a quarter of the loss: adding the average price move that follows an order, which the strategy measures for itself, to each side of the quote. This raises risk-adjusted profit by \TunedGainPercent\% on unseen random seeds. On the exchange the advantage shrinks as price steps get coarser, and disappears at the coarsest step tested. Finally, I replay every strategy against real orders at Binance's one-cent price step: \LongTestOrders{} million orders over \LongTestDays{} days from June to December 2026, with each strategy's settings chosen afresh every week on the two weeks before. All of them lose money before fees, in every month, at every quote delay tested, and on volatile days as on quiet ones. Quoting at the best price lost money in all \LongFolds{} test weeks. A quote earns about \$\LongFormulaSpread{} per bitcoin when it trades, and the price then moves about \$\LongFormulaMove{} against it within ten seconds. A filter that steps back from one-sided flow cuts the loss per hour only by trading less. Real data also break one of the simulation's own assumptions: orders that reach further from the mid move the price more.
+The Avellaneda--Stoikov formula tells a market maker where to quote when orders arrive independently and do not move the price. I switch these assumptions off one at a time, with order clustering and price impact estimated from Bitcoin trades on Binance, and run the strategies both in the formula's own world and on a limit order book exchange written in C++. When the market is tight, fitted order flow removes \TightRealDrop\% of the formula's profit, mostly through price impact, and the formula loses money once its half-spread falls below \SpreadBreakEven{} of the typical price move per order. Charging for the price move that the strategy measures after each order raises risk-adjusted profit by \TunedGainPercent\% on unseen seeds. Replayed against \LongTestOrders{} million real orders over \LongTestDays{} days at Binance's one-cent price step, with settings chosen afresh every week out of sample, every strategy loses money before fees, in every month and on volatile days as on quiet ones: a quote earns about \$\LongFormulaSpread{} per bitcoin when it trades, and the price then moves \$\LongFormulaMove{} against it. The matching engine handles 16.2 million events a second with a 419\,ns 99th-percentile latency, and a three-thread pipeline joined by lock-free queues answers a request in about 0.6\,$\mu$s at the median on a Linux machine.
 \end{abstract}
 
+\begin{IEEEkeywords}
+market making, Avellaneda--Stoikov, adverse selection, price impact, Hawkes processes, limit order book, low-latency systems, walk-forward backtest, Bitcoin
+\end{IEEEkeywords}
+
 \section{Introduction}
-A market maker always offers to buy slightly below the current price and to sell slightly above it, and earns the difference. It faces two dangers. \emph{Inventory risk}: the price may move while it holds a position. \emph{Adverse selection}: the people who choose to trade with it may know more than it does.
+\IEEEPARstart{A}{} market maker always offers to buy slightly below the current price and to sell slightly above it, and earns the difference. It faces two dangers. \emph{Inventory risk}: the price may move while it holds a position. \emph{Adverse selection}: the people who choose to trade with it may know more than it does.
 
 The formula of Avellaneda and Stoikov \cite{as2008} is the standard answer to the first danger. It leaves out the second. Its orders arrive as independent Poisson processes, and an order tells you nothing about the next price. Real orders come in bursts \cite{bacry2015}, and prices move with the order flow \cite{kyle1985}, partly because some traders are informed \cite{gm1985}.
 
-This paper asks which of these missing pieces matters most, and at what point the formula stops making money. Its contribution is a controlled comparison. Every strategy meets exactly the same orders and prices, the assumptions are switched off one at a time, the size of each departure is estimated from real trades, and the results are repeated on a working exchange, where quotes sit on whole price steps and wait in a queue.
+This paper asks which of these missing pieces matters most, and at what point the formula stops making money. The contributions are as follows.
+\begin{itemize}
+\item A controlled comparison. Every strategy meets exactly the same orders and prices, the assumptions are switched off one at a time, and the size of each departure is estimated from real trades (Section~\ref{sec:results}).
+\item A tightness at which the formula fails, and one repair, charging for the measured price impact, that recovers almost a quarter of the lost profit (Section~\ref{sec:results}).
+\item A limit order book exchange in C++20 with a lock-free threaded pipeline and a write-ahead journal, checked against a reference model and benchmarked (Section~\ref{sec:exchange}).
+\item A replay on \LongTestOrders{} million real orders over \LongTestDays{} days with weekly walk-forward tuning, which shows that no version of the formula survives a one-cent price step (Section~\ref{sec:replay}).
+\end{itemize}
 
-\section{Data}
-The data are Binance's public files of aggregated BTC/USDT spot trades \cite{binance} for 14--18 December 2026. For each day I keep the two neighbouring hours with the fewest orders, because an order rate that drifts through the day can look like clustering. Trades on the same side in the same millisecond are merged into one market order, since one large order appears as several trades. This leaves between 22,775 and 29,231 orders per day. The first hour of each pair is used for fitting and the second only for testing. The files contain trades, not quotes, so the bid--ask spread is not observed. The replay in Section~\ref{sec:replay} uses every order of the five days instead, between 0.45 and 0.65 million a day.
+\section{Related Work}\label{sec:related}
+Avellaneda and Stoikov \cite{as2008} solve the market maker's inventory problem when orders arrive as Poisson processes whose rate falls exponentially with distance from the mid-price. Gu\'eant, Lehalle and Fernandez-Tapia \cite{glft2013} give closed-form quotes for the same model with a limit on inventory, and Cartea, Jaimungal and Penalva \cite{cjp2015} collect many extensions. Closest to this paper, Cartea, Jaimungal and Ricci \cite{cjr2014} let orders excite one another and carry information about the price. They work inside the model; this paper estimates each departure from data and asks which one matters. Order flow clusters in time \cite{hawkes1971, bacry2015}, and prices move with net order flow \cite{kyle1985, cks2014}. The replay here adds what a simulation cannot: every real order of six months, with settings chosen out of sample.
 
-\section{Method}
-\paragraph{The formula.} Let $s$ be the mid-price, $q$ the inventory, $\sigma$ the volatility, $\gamma$ the risk aversion and $T-t$ the time left. Orders reach a quote at distance $\delta$ from the mid at rate $A e^{-k\delta}$. The strategy quotes symmetrically around a \emph{reservation price} $r$, with a total spread of $\delta^a+\delta^b$:
-\begin{equation}
-r = s - q\gamma\sigma^2(T-t), \qquad \delta^a+\delta^b = \gamma\sigma^2(T-t) + \frac{2}{\gamma}\ln\Bigl(1+\frac{\gamma}{k}\Bigr).
-\end{equation}
+\section{Data}\label{sec:data}
+\subsection{Calibration Hours}
+The data are Binance's public files of aggregated BTC/USDT spot trades \cite{binance}. For calibration I use 14--18 December 2026. For each day I keep the two neighbouring hours with the fewest orders, because an order rate that drifts through the day can look like clustering. Trades on the same side in the same millisecond are merged into one market order, since one large order appears as several trades. This leaves between 22,775 and 29,231 orders per day. The first hour of each pair is used for fitting and the second only for testing. The files contain trades, not quotes, so the bid--ask spread is not observed.
+
+\subsection{Replay Days}
+The replay in Section~\ref{sec:replay} uses every order of every day from 1 June to 21 December 2026, 204 days and 2.9\,GB of trade files, each checked against Binance's published checksum. The December days alone hold between 0.45 and 0.65 million orders a day.
+
+\section{Method}\label{sec:method}
+\subsection{The Formula}
+Let $s$ be the mid-price, $q$ the inventory, $\sigma$ the volatility, $\gamma$ the risk aversion and $T-t$ the time left. Orders reach a quote at distance $\delta$ from the mid at rate $A e^{-k\delta}$. The strategy quotes symmetrically around a \emph{reservation price} $r$, with a total spread of $\delta^a+\delta^b$:
+\begin{align}
+r &= s - q\gamma\sigma^2(T-t),\\
+\delta^a+\delta^b &= \gamma\sigma^2(T-t) + \frac{2}{\gamma}\ln\Bigl(1+\frac{\gamma}{k}\Bigr).
+\end{align}
 I use the original parameters, $\sigma=2$, $A=140$, $\gamma=0.1$ and $T=1$. The benchmark is a \emph{symmetric} strategy with the same spread that ignores its inventory.
 
-\paragraph{Two markets.} The original $k=1.5$ gives a half-spread at the close of \PaperSpreadInMoves{} times $\sigma/\sqrt{2A}$, the typical price move per order. That is a very wide market, in which almost any strategy makes money. I therefore also use a \emph{tight} market with $k=6$, where the half-spread is \TightSpreadInMoves{} moves, and later vary $k$ continuously.
+\subsection{Two Markets}
+The original $k=1.5$ gives a half-spread at the close of \PaperSpreadInMoves{} times $\sigma/\sqrt{2A}$, the typical price move per order. That is a very wide market, in which almost any strategy makes money. I therefore also use a \emph{tight} market with $k=6$, where the half-spread is \TightSpreadInMoves{} moves, and later vary $k$ continuously.
 
-\paragraph{Clustered orders.} Buy and sell orders follow a two-sided Hawkes process \cite{hawkes1971}. Each order raises the rate of further orders on its own side and on the other side, and the effect fades at speed $\beta$:
-\begin{equation}
-\lambda_{\text{buy}}(t) = \frac{\mu}{2} + \beta\sum_{t_i<t} e^{-\beta(t-t_i)}\bigl(n_{\text{self}}\mathbf{1}_{i\,\text{buy}} + n_{\text{cross}}\mathbf{1}_{i\,\text{sell}}\bigr).
-\end{equation}
+\subsection{Clustered Orders}
+Buy and sell orders follow a two-sided Hawkes process \cite{hawkes1971}. Each order raises the rate of further orders on its own side and on the other side, and the effect fades at speed $\beta$:
+\begin{multline}
+\lambda_{\text{buy}}(t) = \frac{\mu}{2} + \beta\sum_{t_i<t} e^{-\beta(t-t_i)}\\
+\times\bigl(n_{\text{self}}\mathbf{1}_{i\,\text{buy}} + n_{\text{cross}}\mathbf{1}_{i\,\text{sell}}\bigr).
+\end{multline}
 It is simulated by Ogata's thinning \cite{ogata1981} and fitted by maximum likelihood, with a recursion that makes each evaluation linear in the number of orders. Fitting simulated data recovers all known parameters within 10\%.
 
-\paragraph{Price impact.} Each order moves the mid-price permanently in its own direction by $I$. Its size is set by $R^2$, the share of price variance that goes together with net order flow in ten-second windows:
+\subsection{Price Impact}
+Each order moves the mid-price permanently in its own direction by $I$. Its size is set by $R^2$, the share of price variance that goes together with net order flow in ten-second windows:
 \begin{equation}
 I = \sigma\sqrt{\frac{R^2}{2A}}\,\bigl(1-n_{\text{self}}+n_{\text{cross}}\bigr).
 \end{equation}
 The random part of the price is reduced to match, so total volatility stays at $\sigma$. Impact therefore adds adverse selection without adding noise.
 
-\paragraph{Informed traders.} Separately, a share of the orders comes from traders who know the price 10\% of a session ahead. They trade in the right direction and accept any quote that is better than that future price.
+\subsection{Informed Traders}
+Separately, a share of the orders comes from traders who know the price 10\% of a session ahead. They trade in the right direction and accept any quote that is better than that future price.
 
-\paragraph{The exchange.} The matching engine keeps price--time priority. If other makers offer equal depth at every price and order sizes are exponential, an order reaches distance $\delta$ with probability $e^{-k\delta}$, exactly as the formula assumes. The exchange therefore approaches the formula's world as price steps shrink, and any difference comes from price steps and queues. The engine also supports immediate-or-cancel, fill-or-kill and post-only orders, order changes that keep or lose queue position as exchanges define it, and self-trade prevention. Every feature was checked against a slow reference model on 2.4 million random events.
+\subsection{Measuring Performance}
+Each result uses \Sessions{} sessions (half as many for the informed-trader and exchange experiments). \emph{Risk-adjusted profit} is the mean minus $\gamma/2$ times the variance, approximately what the formula maximises. Brackets hold 95\% confidence intervals. Strategies are tuned on one set of random seeds and reported on another.
 
-\paragraph{Measuring performance.} Each result uses \Sessions{} sessions (half as many for the informed-trader and exchange experiments). \emph{Risk-adjusted profit} is the mean minus $\gamma/2$ times the variance, approximately what the formula maximises. Brackets hold 95\% confidence intervals.
+\section{The Exchange}\label{sec:exchange}
+\subsection{Matching Engine}
+The matching engine keeps price--time priority. If other makers offer equal depth at every price and order sizes are exponential, an order reaches distance $\delta$ with probability $e^{-k\delta}$, exactly as the formula assumes. The exchange therefore approaches the formula's world as price steps shrink, and any difference comes from price steps and queues.
 
-\section{Results}
-\paragraph{The published result holds.} In the textbook world the formula earns \TextFormulaMean{} with a standard deviation of \TextFormulaSd, against \TextSymMean{} and \TextSymSd{} for symmetric quotes. The standard deviation falls to \SdRatio{} [\SdRatioLow, \SdRatioHigh] of the benchmark's.
+The book is an array indexed by price, with a memory pool for orders and a flat hash index from order number to its place in the queue, instead of the usual sorted map of linked lists. Nothing is allocated after start-up. Besides limit and market orders, the engine supports immediate-or-cancel, fill-or-kill and post-only orders, order changes that keep or lose queue position as exchanges define it, and self-trade prevention.
 
-\paragraph{Real orders are clustered.} Averaged over the five days, each order triggers \Branching{} further orders, nearly all on its own side. On the held-out hours the Hawkes model beats Poisson by \HawkesGainLow{} to \HawkesGainHigh{} log-likelihood units per order. It is not a complete description: the Kolmogorov--Smirnov distance on held-out data is \KsLow{} to \KsHigh, and with this many orders the test still rejects the model on every day. Order flow accounts for \FlowRTwo{} of price variance on average, ranging from \FlowRTwoLow{} to \FlowRTwoHigh.
+\subsection{Threaded Pipeline}
+A gateway thread stamps each request with the time and passes it to an engine thread, which writes it to a journal and matches it; a client thread reads the reports and measures latency. The threads share nothing but single-producer, single-consumer ring buffers, with no locks and with the read and write indexes on separate cache lines. Replaying the journal rebuilds the same book.
 
-\begin{table}[tb]\centering
-\caption{Mean profit of the formula as assumptions are switched off. ``Fitted flow'' is clustering and price impact together. The informed share of 30\% is a scenario, not an estimate.}\label{tab:one}
-\begin{tabular}{lrrrr}\toprule
-& \multicolumn{2}{c}{Wide market ($k=1.5$)} & \multicolumn{2}{c}{Tight market ($k=6$)}\\
-World & Profit & Lost & Profit & Lost\\\midrule
+\subsection{Verification}
+A differential test runs 2.4 million random events through the fast book, a map-based book and a slow reference model, and compares every trade after every event. The mix includes every order type, order changes, and three firms whose orders must not trade with each other. It runs under the address and undefined-behaviour sanitizers. Further tests check that the threaded pipeline produces exactly the reports of the single-threaded engine, and run under the thread sanitizer. All tests run on every change.
+
+\subsection{Performance}
+Table~\ref{tab:bench} gives the speed. With 100,000 live orders the array book handles 4.1 times as many events a second as the map-based book, with no allocations and 3.6 instead of 9.4 first-level cache misses per event. Book figures are medians of 15 runs on a laptop (Intel Core i5-10300H, Ubuntu under WSL2), pinned to one core. Pipeline figures are from three runs on a 4-CPU Linux machine on GitHub at an offered load of one million requests a second; flat out, the pipeline handles 3.6 to 4.9 million a second. The machine is shared and its cores are not isolated, so the tail figures are upper bounds.
+
+\begin{table}[!t]
+\caption{Matching Engine and Pipeline Latency}
+\label{tab:bench}
+\centering
+\begin{tabular}{lrrr}
+\hline
+& Events/s & Median & 99th pct.\\
+\hline
+Book, sorted map & 3.9\,M & 205\,ns & 985\,ns\\
+Book, price array & 16.2\,M & 40\,ns & 419\,ns\\
+Pipeline, 3 threads & 1.0\,M & 0.56--0.59\,$\mu$s & 1.4--1.5\,$\mu$s\\
+\quad writing the journal & 1.0\,M & 0.56--0.62\,$\mu$s & 2.0--2.1\,$\mu$s\\
+\hline
+\end{tabular}
+\end{table}
+
+\section{Results}\label{sec:results}
+\subsection{The Published Result Holds}
+In the textbook world the formula earns \TextFormulaMean{} with a standard deviation of \TextFormulaSd, against \TextSymMean{} and \TextSymSd{} for symmetric quotes. The standard deviation falls to \SdRatio{} [\SdRatioLow, \SdRatioHigh] of the benchmark's.
+
+\subsection{Real Orders Are Clustered}
+Averaged over the five calibration days, each order triggers \Branching{} further orders, nearly all on its own side. On the held-out hours the Hawkes model beats Poisson by \HawkesGainLow{} to \HawkesGainHigh{} log-likelihood units per order. It is not a complete description: the Kolmogorov--Smirnov distance on held-out data is \KsLow{} to \KsHigh, and with this many orders the test still rejects the model on every day. Order flow accounts for \FlowRTwo{} of price variance on average, ranging from \FlowRTwoLow{} to \FlowRTwoHigh.
+
+\begin{table}[!t]
+\caption{Mean Profit of the Formula as Assumptions Are Switched Off}
+\label{tab:one}
+\centering
+\begin{tabular}{lrrrr}
+\hline
+& \multicolumn{2}{c}{Wide ($k=1.5$)} & \multicolumn{2}{c}{Tight ($k=6$)}\\
+World & Profit & Lost & Profit & Lost\\
+\hline
 Textbook & \WideTextMean & & \TightTextMean & \\
 Clustered orders & \WideClusteredMean & \WideClusteredDrop\% & \TightClusteredMean & \TightClusteredDrop\%\\
 Price impact & \WideImpactMean & \WideImpactDrop\% & \TightImpactMean & \TightImpactDrop\%\\
 Fitted flow (both) & \WideRealMean & \WideRealDrop\% & \TightRealMean & \TightRealDrop\%\\
-30\% informed & \WideInformedMean & \WideInformedDrop\% & \TightInformedMean & \TightInformedDrop\%\\\bottomrule
-\end{tabular}\end{table}
+30\% informed & \WideInformedMean & \WideInformedDrop\% & \TightInformedMean & \TightInformedDrop\%\\
+\hline
+\end{tabular}
+\end{table}
 
-\paragraph{Price impact is the assumption that matters.} Table~\ref{tab:one} switches the assumptions off one at a time. In the paper's wide market the formula survives everything tested. In the tight market, clustering costs \TightClusteredDrop\% of profit and price impact \TightImpactDrop\%. Fitting the order flow to each day separately gives a mean profit between \DayLow{} and \DayHigh, against \TightTextMean{} in the textbook world, so the conclusion does not depend on one day.
+\subsection{Price Impact Is the Assumption That Matters}
+Table~\ref{tab:one} switches the assumptions off one at a time. ``Fitted flow'' is clustering and price impact together; the informed share of 30\% is a scenario, not an estimate. In the paper's wide market the formula survives everything tested. In the tight market, clustering costs \TightClusteredDrop\% of profit and price impact \TightImpactDrop\%. Fitting the order flow to each day separately gives a mean profit between \DayLow{} and \DayHigh, against \TightTextMean{} in the textbook world, so the conclusion does not depend on one day.
 
-\chart{headline_spread}{Mean profit as the market gets tighter. Shaded bands, mostly thinner than the lines, are 95\% intervals.}{fig:spread}
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{headline_spread}
+\caption{Mean profit as the market gets tighter. Shaded bands, mostly thinner than the lines, are 95\% intervals.}
+\label{fig:spread}
+\end{figure}
 
-\paragraph{There is a tightness at which the formula fails.} Figure~\ref{fig:spread} varies the spread. With textbook orders the formula always makes money. With fitted order flow it breaks even at a half-spread of \SpreadBreakEven{} [\SpreadBreakEvenLow, \SpreadBreakEvenHigh] typical price moves, and loses money below that. The reason is simple: every trade earns the spread but gives back the price impact, and the formula never charges for the second.
+\subsection{There Is a Tightness at Which the Formula Fails}
+Fig.~\ref{fig:spread} varies the spread. With textbook orders the formula always makes money. With fitted order flow it breaks even at a half-spread of \SpreadBreakEven{} [\SpreadBreakEvenLow, \SpreadBreakEvenHigh] typical price moves, and loses money below that. The reason is simple: every trade earns the spread but gives back the price impact, and the formula never charges for the second.
 
-\chart{informed_break_even}{Mean profit in the tight market as the share of informed orders rises.}{fig:informed}
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{informed_break_even}
+\caption{Mean profit in the tight market as the share of informed orders rises.}
+\label{fig:informed}
+\end{figure}
 
-\paragraph{Inventory control protects against informed traders.} Figure~\ref{fig:informed} shows that the formula breaks even when \FormulaBreakEven\% [\FormulaBreakEvenLow, \FormulaBreakEvenHigh] of orders are informed. Symmetric quotes fail at \SymmetricBreakEven\%. Informed traders keep pushing the same way until the price has moved, and a strategy that shades its quotes against its inventory steps out of their way without knowing that they exist. The formula's break-even share barely changes when they see half as far (\FormulaBreakEvenShort\%) or twice as far (\FormulaBreakEvenLong\%) ahead.
+\subsection{Inventory Control Protects Against Informed Traders}
+Fig.~\ref{fig:informed} shows that the formula breaks even when \FormulaBreakEven\% [\FormulaBreakEvenLow, \FormulaBreakEvenHigh] of orders are informed. Symmetric quotes fail at \SymmetricBreakEven\%. Informed traders keep pushing the same way until the price has moved, and a strategy that shades its quotes against its inventory steps out of their way without knowing that they exist. The formula's break-even share barely changes when they see half as far (\FormulaBreakEvenShort\%) or twice as far (\FormulaBreakEvenLong\%) ahead.
 
-\chart{improvements}{Gain from each change on its own, in the tight market with fitted order flow.}{fig:improve}
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{improvements}
+\caption{Gain from each change on its own, in the tight market with fitted order flow.}
+\label{fig:improve}
+\end{figure}
 
-\paragraph{One repair is enough.} I tried four changes to the formula, tuned on one set of seeds and tested on another (Figure~\ref{fig:improve}): widening the spread by the average price move that follows an order, leaning the quotes with recent order flow, pausing one side during bursts, and capping the inventory. The strategy measures the price move itself and is never told the true impact. Widening raises risk-adjusted profit from \TunedFormula{} to \TunedImproved, a gain of \TunedGain{} [\TunedGainLow, \TunedGainHigh]. The best multiple of the measured move was \BestWiden, which is what theory suggests: charge exactly what an order costs you. Leaning helps a little on its own but adds nothing once the spread is right, and the other two changes do nothing useful here. In a market twice as tight, the formula averages $\VeryTightFormula$ per session and the improved strategy \VeryTightImproved. In the textbook world, where there is no impact to charge for, it matches the formula.
+\subsection{One Repair Is Enough}
+I tried four changes to the formula, tuned on one set of seeds and tested on another (Fig.~\ref{fig:improve}): widening the spread by the average price move that follows an order, leaning the quotes with recent order flow, pausing one side during bursts, and capping the inventory. The strategy measures the price move itself and is never told the true impact. Widening raises risk-adjusted profit from \TunedFormula{} to \TunedImproved, a gain of \TunedGain{} [\TunedGainLow, \TunedGainHigh]. The best multiple of the measured move was \BestWiden, which is what theory suggests: charge exactly what an order costs you. Leaning helps a little on its own but adds nothing once the spread is right, and the other two changes do nothing useful here. In a market twice as tight, the formula averages $\VeryTightFormula$ per session and the improved strategy \VeryTightImproved. In the textbook world, where there is no impact to charge for, it matches the formula.
 
-\chart{exchange}{The same strategies on the matching engine, for different price steps.}{fig:exchange}
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{exchange}
+\caption{The same strategies on the matching engine, for different price steps.}
+\label{fig:exchange}
+\end{figure}
 
-\paragraph{On the exchange.} At a price step of 0.02 both strategies lose about \ExchangeRealImprovedTradesLost\% of their trades to rounding and the queue (Figure~\ref{fig:exchange}). The improved strategy still leads, \ExchangeRealImproved{} against \ExchangeRealFormula, but by less than in the formula's world (\ExchangeRealImprovedNoBook{} against \ExchangeRealFormulaNoBook). As steps get coarser, rounding quotes away from the mid already widens the spread for everyone. At a step of 0.10 the two strategies earn the same.
+\subsection{Price Steps and Queues}
+At a price step of 0.02 both strategies lose about \ExchangeRealImprovedTradesLost\% of their trades to rounding and the queue (Fig.~\ref{fig:exchange}). The improved strategy still leads, \ExchangeRealImproved{} against \ExchangeRealFormula, but by less than in the formula's world (\ExchangeRealImprovedNoBook{} against \ExchangeRealFormulaNoBook). As steps get coarser, rounding quotes away from the mid already widens the spread for everyone. At a step of 0.10 the two strategies earn the same.
 
-\section{Replay on real trades}\label{sec:replay}
-The simulations leave open what happens in the real market, where the price moved about \$\DollarMovePerOrder{} per order against a price step of one cent. To answer that, I replay the strategies against every real order. The public files hold trades but not the order book, so the book is inferred from them: the first trade of an order is at the best price on its side just before it arrived. A strategy's quote goes live a fixed delay after it is decided, from 0 to 100\,ms. It fills only when a real order traded at a worse price than the quote, so it took every order at that price, including ours. This rule never counts a fill that could not have happened. A second, optimistic rule also counts orders that traded exactly at the quote, ignoring the queue ahead of it, and the truth lies between the two. Quotes are 0.001 bitcoin, small enough to assume that other traders would have acted the same. Each hour is traded with $\sigma$ and $k$ estimated on the hour before. The settings of each strategy were chosen on 14--15 December and are reported on the other \ReplayTestDays{} days. A fourth strategy, which always quotes the best bid and ask with an inventory cap, serves as the plain baseline. A fifth does the same but steps back from one-sided flow, as market makers do to avoid informed orders. It withdraws the quote on the side being hit when buyers or sellers lead by more than a set amount over a recent window, or for a cooldown after an order sweeps through more than one price level. The pulled quote still takes the full delay to leave the book. Its window, limit and cooldown were chosen on the tuning days from 51 combinations.
+\section{Replay on Real Trades}\label{sec:replay}
+The simulations leave open what happens in the real market, where the price moved about \$\DollarMovePerOrder{} per order against a price step of one cent. To answer that, I replay the strategies against every real order. The public files hold trades but not the order book, so the book is inferred from them: the first trade of an order is at the best price on its side just before it arrived. A strategy's quote goes live a fixed delay after it is decided, from 0 to 100\,ms. It fills only when a real order traded at a worse price than the quote, so it took every order at that price, including ours. This rule never counts a fill that could not have happened. A second, optimistic rule also counts orders that traded exactly at the quote, ignoring the queue ahead of it, and the truth lies between the two. Quotes are 0.001 bitcoin, small enough to assume that other traders would have acted the same. Each hour is traded with $\sigma$ and $k$ estimated on the hour before.
 
-\begin{table}[tb]\centering
-\caption{The strategies on \ReplayTestOrders{} million real orders, 16--18 December, with the strict fill rule and a 1\,ms delay. Dollars per bitcoin traded. ``Spread'' is the distance from the mid when the quote traded; ``move'' is how far the mid then moved against it within ten seconds; ``rebate'' is what the exchange would have to pay per trade for the strategy to break even, in basis points. The flow filter steps back from one-sided flow (see text).}\label{tab:replay}
-\begin{tabular}{lrrrrr}\toprule
-Strategy & Bitcoin per hour & Spread & Move & Net & Rebate (bp)\\\midrule
+A fourth strategy, which always quotes the best bid and ask with an inventory cap, serves as the plain baseline. A fifth does the same but steps back from one-sided flow, as market makers do to avoid informed orders. It withdraws the quote on the side being hit when buyers or sellers lead by more than a set amount over a recent window, or for a cooldown after an order sweeps through more than one price level. The pulled quote still takes the full delay to leave the book. Its window, limit and cooldown are chosen from 51 combinations.
+
+Tables~\ref{tab:replay} and~\ref{tab:long} report dollars per bitcoin traded, with the strict fill rule and a 1\,ms delay. ``Spread'' is the distance from the mid when the quote traded; ``move'' is how far the mid then moved against it within ten seconds; ``rebate'' is what the exchange would have to pay per trade, in basis points, for the strategy to break even.
+
+\begin{table*}[!t]
+\caption{The Strategies on \ReplayTestOrders{} Million Real Orders, 16--18 December 2026}
+\label{tab:replay}
+\centering
+\begin{tabular}{lrrrrr}
+\hline
+Strategy & Bitcoin per hour & Spread & Move & Net & Rebate (bp)\\
+\hline
 Quote the best bid and ask & \ReplayTouchBtcPerHour & \ReplayTouchSpread & \ReplayTouchMove & $\ReplayTouchNet$ & \ReplayTouchBreakEven\\
 \quad with the flow filter & \ReplayStepBackBtcPerHour & \ReplayStepBackSpread & \ReplayStepBackMove & $\ReplayStepBackNet$ & \ReplayStepBackBreakEven\\
 Formula & \ReplayFormulaBtcPerHour & \ReplayFormulaSpread & \ReplayFormulaMove & $\ReplayFormulaNet$ & \ReplayFormulaBreakEven\\
 Symmetric & \ReplaySymmetricBtcPerHour & \ReplaySymmetricSpread & \ReplaySymmetricMove & $\ReplaySymmetricNet$ & \ReplaySymmetricBreakEven\\
-Widened by measured impact & \ReplayWidenBtcPerHour & \ReplayWidenSpread & \ReplayWidenMove & $\ReplayWidenNet$ & \ReplayWidenBreakEven\\\bottomrule
-\end{tabular}\end{table}
+Widened by measured impact & \ReplayWidenBtcPerHour & \ReplayWidenSpread & \ReplayWidenMove & $\ReplayWidenNet$ & \ReplayWidenBreakEven\\
+\hline
+\end{tabular}
+\end{table*}
 
-\paragraph{Every strategy loses money, before fees.} Table~\ref{tab:replay} shows the main case. The three strategies that quote near the best price earn between \$\ReplayTouchSpread{} and \$\ReplaySymmetricSpread{} per bitcoin on the spread when they trade, and the price then moves \$\ReplayTouchMove{} to \$\ReplaySymmetricMove{} against them. With a one-cent price step nobody can quote inside a one-cent spread, so a resting quote at the best price fills under the strict rule only when an order sweeps through it, and those are the orders that move the price. The result holds at every delay from 0 to 100\,ms and under both fill rules; even the optimistic rule needs a rebate of at least \ReplayBestTouchRuleRebate{} basis points for the best strategy. Fees only add to the loss.
-
-\paragraph{The repair from the simulations does not carry over.} Widening by the measured move was chosen with the widest settings tested, and it trades almost nothing: \ReplayWidenBtcPerHour{} bitcoin an hour, against \ReplayFormulaBtcPerHour{} for the formula. It loses far less per hour (\$\ReplayWidenLossPerHour{} against \$\ReplayFormulaLossPerHour{}), but only because it trades less, and per bitcoin it loses about the same. The reason is visible in the move column. In the simulations every order moves the price by the same amount, so charging that amount is enough. In the real data, the orders that reach a quote far from the mid are the large sweeps, and they move the price by much more: \$\ReplayWidenMove{} per bitcoin, against \$\ReplayTouchMove{} at the best price. A quote that moves away from the flow meets only the worst of it.
-
-\paragraph{Stepping back from one-sided flow trades less, not better.} The tuning chose the strictest settings tested: a five-second window, a limit of half a bitcoin and a five-second cooldown. The strategy then trades \ReplayStepBackBtcPerHour{} bitcoin an hour, against \ReplayTouchBtcPerHour{} for plain quoting at the best price, and loses \$\ReplayStepBackLossPerHour{} an hour instead of \$\ReplayTouchLossPerHour{}. Per bitcoin traded it loses the same, a net of $\ReplayStepBackNet$ dollars against $\ReplayTouchNet$. The fills it keeps are still the sweeps that reach a quote at the best price, and the filter cannot see a sweep before it arrives. Avoiding visible one-sided flow does not escape the adverse selection that the fill condition itself creates.
-
-\paragraph{Six months, walking forward.} Three test days are a small sample, so I reran the replay on every day from 1 June to 21 December 2026. Each strategy's settings are chosen on two weeks and tested on the week after, then chosen again, \LongFolds{} times, from the same 164 candidate settings as before. Every one of the \LongTestDays{} test days is out of sample and is tested once. Run on the December days alone, the program reproduces Table~\ref{tab:replay} to the cent. Table~\ref{tab:long} shows the result. Every strategy loses money before fees in every month from June to December, and quoting at the best price lost money in all \LongFolds{} test weeks, as did the formula. Calm markets are not the cause. Split by how much the price moved that day, from \LongVolQuietLow\% to \LongVolBusyHigh\% a year, the busiest third of days loses about as much per bitcoin as the quietest. To break even, a strategy would need a rebate from the exchange of about \LongTouchBreakEven{} basis points per trade under the strict rule, and \LongBestTouchRuleRebate{} even under the optimistic rule that ignores the queue. Over the longer sample the flow filter loses more per bitcoin than plain quoting ($\LongStepBackNet$ dollars against $\LongTouchNet$), so the three December days flattered it.
-
-\begin{table}[tb]\centering\small
-\caption{The strategies on \LongTestOrders{} million real orders over \LongTestDays{} days, 15 June to 20 December 2026, settings chosen afresh each week on the two weeks before. Strict fill rule, 1\,ms delay, dollars per bitcoin traded. The last two columns give the net on the third of days with the lowest volatility (quiet, \LongVolQuietLow--\LongVolQuietHigh\% a year) and the highest (busy, \LongVolBusyLow--\LongVolBusyHigh\%).}\label{tab:long}
-\setlength\tabcolsep{4pt}\begin{tabular}{lrrrrrrr}\toprule
-Strategy & BTC/hour & Spread & Move & Net & Rebate, bp & Quiet & Busy\\\midrule
-Best bid and ask & \LongTouchBtcPerHour & \LongTouchSpread & \LongTouchMove & $\LongTouchNet$ & \LongTouchBreakEven & $\LongTouchNetQuiet$ & $\LongTouchNetBusy$\\
+\begin{table*}[!t]
+\caption{The Strategies on \LongTestOrders{} Million Real Orders Over \LongTestDays{} Days, 15 June to 20 December 2026, Walking Forward}
+\label{tab:long}
+\centering
+\begin{tabular}{lrrrrrrr}
+\hline
+Strategy & Bitcoin per hour & Spread & Move & Net & Rebate (bp) & Net, quiet days & Net, busy days\\
+\hline
+Quote the best bid and ask & \LongTouchBtcPerHour & \LongTouchSpread & \LongTouchMove & $\LongTouchNet$ & \LongTouchBreakEven & $\LongTouchNetQuiet$ & $\LongTouchNetBusy$\\
 \quad with the flow filter & \LongStepBackBtcPerHour & \LongStepBackSpread & \LongStepBackMove & $\LongStepBackNet$ & \LongStepBackBreakEven & $\LongStepBackNetQuiet$ & $\LongStepBackNetBusy$\\
 Formula & \LongFormulaBtcPerHour & \LongFormulaSpread & \LongFormulaMove & $\LongFormulaNet$ & \LongFormulaBreakEven & $\LongFormulaNetQuiet$ & $\LongFormulaNetBusy$\\
 Symmetric & \LongSymmetricBtcPerHour & \LongSymmetricSpread & \LongSymmetricMove & $\LongSymmetricNet$ & \LongSymmetricBreakEven & $\LongSymmetricNetQuiet$ & $\LongSymmetricNetBusy$\\
-Widened by impact & \LongWidenBtcPerHour & \LongWidenSpread & \LongWidenMove & $\LongWidenNet$ & \LongWidenBreakEven & $\LongWidenNetQuiet$ & $\LongWidenNetBusy$\\\bottomrule
-\end{tabular}\end{table}
+Widened by measured impact & \LongWidenBtcPerHour & \LongWidenSpread & \LongWidenMove & $\LongWidenNet$ & \LongWidenBreakEven & $\LongWidenNetQuiet$ & $\LongWidenNetBusy$\\
+\hline
+\end{tabular}
+\end{table*}
 
-\section{Limitations}
-\begin{itemize}\setlength\itemsep{2pt}
+\subsection{Every Strategy Loses Money, Before Fees}
+Table~\ref{tab:replay} shows the first test, with settings chosen on 14--15 December and reported on the other \ReplayTestDays{} days. The three strategies that quote near the best price earn between \$\ReplayTouchSpread{} and \$\ReplaySymmetricSpread{} per bitcoin on the spread when they trade, and the price then moves \$\ReplayTouchMove{} to \$\ReplaySymmetricMove{} against them. With a one-cent price step nobody can quote inside a one-cent spread, so a resting quote at the best price fills under the strict rule only when an order sweeps through it, and those are the orders that move the price. The result holds at every delay from 0 to 100\,ms and under both fill rules; even the optimistic rule needs a rebate of at least \ReplayBestTouchRuleRebate{} basis points for the best strategy. Fees only add to the loss.
+
+\subsection{The Repair From the Simulations Does Not Carry Over}
+Widening by the measured move was chosen with the widest settings tested, and it trades almost nothing: \ReplayWidenBtcPerHour{} bitcoin an hour, against \ReplayFormulaBtcPerHour{} for the formula. It loses far less per hour (\$\ReplayWidenLossPerHour{} against \$\ReplayFormulaLossPerHour{}), but only because it trades less, and per bitcoin it loses about the same. The reason is visible in the move column. In the simulations every order moves the price by the same amount, so charging that amount is enough. In the real data, the orders that reach a quote far from the mid are the large sweeps, and they move the price by much more: \$\ReplayWidenMove{} per bitcoin, against \$\ReplayTouchMove{} at the best price. A quote that moves away from the flow meets only the worst of it.
+
+\subsection{Stepping Back From One-Sided Flow Trades Less, Not Better}
+The tuning chose the strictest settings tested: a five-second window, a limit of half a bitcoin and a five-second cooldown. The strategy then trades \ReplayStepBackBtcPerHour{} bitcoin an hour, against \ReplayTouchBtcPerHour{} for plain quoting at the best price, and loses \$\ReplayStepBackLossPerHour{} an hour instead of \$\ReplayTouchLossPerHour{}. Per bitcoin traded it loses the same, a net of $\ReplayStepBackNet$ dollars against $\ReplayTouchNet$. The fills it keeps are still the sweeps that reach a quote at the best price, and the filter cannot see a sweep before it arrives. Avoiding visible one-sided flow does not escape the adverse selection that the fill condition itself creates.
+
+\subsection{Six Months, Walking Forward}
+Three test days are a small sample, so I reran the replay on every day from 1 June to 21 December 2026. Each strategy's settings are chosen on two weeks and tested on the week after, then chosen again, \LongFolds{} times, from the same 164 candidate settings as before. Every one of the \LongTestDays{} test days is out of sample and is tested once. Days are read one at a time, so the run fits in 3\,GB of memory. Run on the December days alone, the program reproduces Table~\ref{tab:replay} to the cent.
+
+Table~\ref{tab:long} shows the result. Every strategy loses money before fees in every month from June to December, and quoting at the best price lost money in all \LongFolds{} test weeks, as did the formula. Calm markets are not the cause. The last two columns split the days into thirds by that day's volatility, from \LongVolQuietLow--\LongVolQuietHigh\% a year on quiet days to \LongVolBusyLow--\LongVolBusyHigh\% on busy ones, and the busiest third loses about as much per bitcoin as the quietest. To break even, a strategy would need a rebate of about \LongTouchBreakEven{} basis points per trade under the strict rule, and \LongBestTouchRuleRebate{} even under the optimistic rule that ignores the queue. Over the longer sample the flow filter loses more per bitcoin than plain quoting ($\LongStepBackNet$ dollars against $\LongTouchNet$), so the three December days flattered it.
+
+\section{Limitations}\label{sec:limits}
+\begin{itemize}
 \item \textbf{The simulated markets are models.} Clustering and impact come from real trades, but the price, the other market makers and the way orders reach the book are models, and impact is the same for every order. The replay shows that the last part is wrong for real orders.
 \item \textbf{The replay infers the book from trades.} A real market maker sees the book, and can cancel a quote before a sweep arrives. The replay assumes our small quotes changed nothing.
 \item \textbf{Correlation is not only impact.} Some of the link between flow and price runs the other way, with traders reacting to price moves. The estimated impact is therefore closer to an upper bound.
 \item \textbf{In the simulations the strategies know $\sigma$, $A$ and $k$}, and there are no fees and no delays. The replay estimates them from the previous hour and adds delays, and fees are covered by the rebate needed to break even.
 \item \textbf{One Hawkes kernel is too simple.} The fit is rejected on held-out data, and a sum of several decay speeds would describe the bursts better.
 \item \textbf{The simulations are calibrated on quiet hours.} The clustering and impact they use come from ten quiet hours of 14--18 December. The replay covers \LongTestDays{} days of every kind, but the simulated markets do not.
+\item \textbf{Latency tails depend on the machine.} The pipeline's tail was measured on a shared machine without isolated cores, and on the laptop Windows pauses the virtual machine's cores, so neither tail is a production figure.
 \end{itemize}
 
-\section{Conclusion}
+\section{Conclusion}\label{sec:conclusion}
 The formula solves the problem that it sets itself, and its inventory rule turns out to be a good defence even against informed traders. What it depends on most is that trades do not move the price. That assumption is harmless when spreads are wide and fatal when they are tight. A strategy that measures how far the price moves after each order, and charges for it, recovers almost a quarter of the lost profit in the tight market and stays profitable where the formula does not. On real Bitcoin trades at a one-cent step, over \LongTestDays{} days of quiet and volatile markets, no version survives: the move after each fill is several times the spread, and it grows with the distance of the quote. Making markets there would need what the formula leaves out entirely, a view of the order book and the speed to step aside before a sweep.
 
-\begin{thebibliography}{9}\setlength\itemsep{1pt}
-\bibitem{as2008} M. Avellaneda and S. Stoikov (2008). High-frequency trading in a limit order book. \emph{Quantitative Finance} 8(3), 217--224.
-\bibitem{bacry2015} E. Bacry, I. Mastromatteo and J.-F. Muzy (2015). Hawkes processes in finance. \emph{Market Microstructure and Liquidity} 1(1).
-\bibitem{binance} Binance. Public data archive, BTCUSDT spot aggregate trades. \url{https://data.binance.vision}
-\bibitem{gm1985} L. Glosten and P. Milgrom (1985). Bid, ask and transaction prices in a specialist market with heterogeneously informed traders. \emph{Journal of Financial Economics} 14(1), 71--100.
-\bibitem{hawkes1971} A. G. Hawkes (1971). Spectra of some self-exciting and mutually exciting point processes. \emph{Biometrika} 58(1), 83--90.
-\bibitem{kyle1985} A. S. Kyle (1985). Continuous auctions and insider trading. \emph{Econometrica} 53(6), 1315--1335.
-\bibitem{ogata1981} Y. Ogata (1981). On Lewis' simulation method for point processes. \emph{IEEE Transactions on Information Theory} 27(1), 23--31.
+\section*{Data Availability}
+Code, results and a script that rebuilds every number in this paper are available at \url{https://github.com/krissa05/market-maker-stress-test}. The tests and benchmarks run on GitHub on every change.
+
+\begin{thebibliography}{00}
+\bibitem{as2008} M. Avellaneda and S. Stoikov, ``High-frequency trading in a limit order book,'' \textit{Quant. Finance}, vol. 8, no. 3, pp. 217--224, 2008.
+\bibitem{bacry2015} E. Bacry, I. Mastromatteo, and J.-F. Muzy, ``Hawkes processes in finance,'' \textit{Market Microstruct. Liquidity}, vol. 1, no. 1, Art. no. 1550005, 2015.
+\bibitem{kyle1985} A. S. Kyle, ``Continuous auctions and insider trading,'' \textit{Econometrica}, vol. 53, no. 6, pp. 1315--1335, 1985.
+\bibitem{gm1985} L. R. Glosten and P. R. Milgrom, ``Bid, ask and transaction prices in a specialist market with heterogeneously informed traders,'' \textit{J. Financ. Econ.}, vol. 14, no. 1, pp. 71--100, 1985.
+\bibitem{glft2013} O. Gu\'eant, C.-A. Lehalle, and J. Fernandez-Tapia, ``Dealing with the inventory risk: A solution to the market making problem,'' \textit{Math. Financ. Econ.}, vol. 7, no. 4, pp. 477--507, 2013.
+\bibitem{cjp2015} \'A. Cartea, S. Jaimungal, and J. Penalva, \textit{Algorithmic and High-Frequency Trading}. Cambridge, U.K.: Cambridge Univ. Press, 2015.
+\bibitem{cjr2014} \'A. Cartea, S. Jaimungal, and J. Ricci, ``Buy low, sell high: A high frequency trading perspective,'' \textit{SIAM J. Financial Math.}, vol. 5, no. 1, pp. 415--444, 2014.
+\bibitem{hawkes1971} A. G. Hawkes, ``Spectra of some self-exciting and mutually exciting point processes,'' \textit{Biometrika}, vol. 58, no. 1, pp. 83--90, 1971.
+\bibitem{cks2014} R. Cont, A. Kukanov, and S. Stoikov, ``The price impact of order book events,'' \textit{J. Financial Econom.}, vol. 12, no. 1, pp. 47--88, 2014.
+\bibitem{binance} Binance, ``Public data archive: BTCUSDT spot aggregate trades.'' [Online]. Available: \url{https://data.binance.vision}
+\bibitem{ogata1981} Y. Ogata, ``On Lewis' simulation method for point processes,'' \textit{IEEE Trans. Inf. Theory}, vol. 27, no. 1, pp. 23--31, 1981.
 \end{thebibliography}
+
 \end{document}
