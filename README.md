@@ -176,7 +176,8 @@ cmake -S . -B build && cmake --build build -j4      # or step by step
 ctest --test-dir build -j4 --output-on-failure
 ./build/bench                                       # the books on their own
 ./build/pipeline_bench 2000000 2 4 6                # the threaded pipeline, pinned to cores 2, 4 and 6
-./build/replay --tune 2 data/BTCUSDT-aggTrades-*.zip  # the real-trade replay, after downloading the data
+./build/replay --tune 2 data/BTCUSDT-aggTrades-2026-12-1[4-8].zip   # the five-day replay
+./build/replay_long --tune 14 --test 7 $(ls data/BTCUSDT-aggTrades-2026-*.zip | sort)   # the six-month replay
 ```
 
 The paper is rebuilt only if `pdflatex` and `rsvg-convert` are installed. Its numbers come from
