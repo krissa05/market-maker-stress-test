@@ -18,12 +18,13 @@ start to lose money?
    far the price moves after each order and widens its quotes by that amount. Risk-adjusted profit rises 36% on
    unseen seeds, by 1.73 [1.69, 1.76]. On the exchange the advantage shrinks as price steps get coarser.
 
-4. **On real trades at a one-cent tick, nothing survives.** Replayed against 1.54 million real Binance orders on
-   days it was not tuned on, every strategy loses money before fees, at every quote delay from 0 to 100 ms. The
-   formula earns $1.52 per bitcoin on the spread when it trades, and the price then moves $8.11 against it within
-   ten seconds. Widening no longer helps, because real orders that reach further from the mid move the price more:
-   $21.56 per bitcoin for the widest quotes, against $7.23 at the best price. Stepping back from one-sided flow
-   cuts the loss per hour by 94% only by trading 94% less: per bitcoin it loses the same.
+4. **On real trades at a one-cent tick, nothing survives.** Replayed against 82.4 million real Binance orders over
+   189 days (June to December 2026), with every strategy's settings chosen afresh each week on the two weeks
+   before, every strategy loses money before fees: in every month, at every quote delay from 0 to 100 ms, and on
+   volatile days as on quiet ones. Quoting at the best price lost money in all 27 test weeks. The formula earns
+   $1.36 per bitcoin on the spread when it trades, and the price then moves $11.61 against it within ten seconds.
+   Widening no longer helps, because real orders that reach further from the mid move the price more. Stepping
+   back from one-sided flow cuts the loss per hour only by trading less, and per bitcoin it loses more.
 
 The formula's inventory rule also defends well against informed traders: it breaks even when 57% of orders are
 informed, against 16% for quotes that ignore inventory. The full story is in [paper/paper.pdf](paper/paper.pdf).
@@ -44,6 +45,7 @@ Binance trades --> fitted order flow --> simulated sessions --> strategies --> r
 | Matching engine: price-time priority; limit, market, IOC, FOK and post-only orders; cancel and modify; self-trade prevention | `array_book.hpp`, `flat_index.hpp`, with a simpler `map_book.hpp` to compare against |
 | Exchange pipeline: gateway, engine and client threads joined by lock-free queues, a write-ahead journal, latency histograms | `spsc_queue.hpp`, `protocol.hpp`, `engine.hpp`, `pipeline.hpp`, `histogram.hpp` |
 | Replay on real trades: inferred book, fill rules, quote delays, hourly calibration | `replay.hpp` |
+| Walking forward over many days: folds, daily volatility, the shared candidate settings | `replay_runs.hpp`, `apps/replay_long.cpp` |
 | Order flow: two-sided Hawkes process, simulated and fitted | `hawkes.hpp`, `optimize.hpp`, `trades.hpp` |
 | Market: price path, price impact, informed traders | `world.hpp`, `random.hpp` |
 | Strategies: symmetric, formula, improved | `strategy.hpp` |
@@ -137,6 +139,30 @@ sweeps it could not see coming.
 Every delay and both fill rules are in [results/replay_summary.txt](results/replay_summary.txt), and every hour in
 [results/replay_hours.csv](results/replay_hours.csv).
 
+### Six months, walking forward
+
+Three test days are a small sample, so `replay_long` runs the same 164 candidate settings on every day from 1 June
+to 21 December 2026 (204 days, 2.9 GB of trades). Each strategy's settings are chosen on two weeks and tested on
+the week after, then chosen again: 27 rounds, 189 test days, each tested once and out of sample. Days are read one
+at a time, so it runs in 3 GB of memory, in 18 minutes on 8 cores. Run on the December days alone, it reproduces
+the table above to the cent. Strict rule, 1 ms delay, dollars per bitcoin:
+
+| Strategy | Bitcoin per hour | Spread earned | Move against within 10 s | Net | Rebate needed | Net, quiet days | Net, busy days |
+|---|---|---|---|---|---|---|---|
+| Quote the best bid and ask | 2.40 | 1.63 | 10.19 | -8.97 | 1.41 bp | -9.68 | -8.29 |
+| ... stepping back from one-sided flow | 0.93 | 1.25 | 10.83 | -10.16 | 1.41 bp | -9.82 | -9.70 |
+| Formula | 3.19 | 1.36 | 11.61 | -10.69 | 1.57 bp | -10.01 | -10.39 |
+| Symmetric | 2.41 | 1.77 | 11.71 | -10.92 | 1.64 bp | -10.39 | -11.76 |
+| Widened by measured impact | 0.15 | 6.76 | 16.30 | -11.20 | 1.56 bp | -10.22 | -14.41 |
+
+Quiet and busy days are the thirds of test days with the lowest and highest volatility (8-31% and 44-206% a year,
+from five-minute returns). Every strategy lost money in each of the seven months. Quoting at the best price and
+the formula lost money in all 27 test weeks; the others made money in at most one. Even under the optimistic fill
+rule that ignores the queue, the best strategy would need a rebate of 0.20 bp to break even. Month by month, by
+volatility and every delay: [results/replay_long_summary.txt](results/replay_long_summary.txt); every test day:
+[results/replay_long_days.csv](results/replay_long_days.csv); every weekly choice:
+[results/replay_long_choices.csv](results/replay_long_choices.csv).
+
 ## Run it
 
 Needs Linux or WSL with g++ 11 or newer, CMake, curl, and unzip or Python 3.
@@ -144,6 +170,7 @@ Needs Linux or WSL with g++ 11 or newer, CMake, curl, and unzip or Python 3.
 ```sh
 ./scripts/run_all.sh          # everything: build, tests, data (about 115 MB), results, charts, paper
 ./scripts/run_all.sh 500      # a quicker, noisier version
+LONG=1 ./scripts/run_all.sh   # also six months of trades (about 2.9 GB) and the walk-forward replay
 
 cmake -S . -B build && cmake --build build -j4      # or step by step
 ctest --test-dir build -j4 --output-on-failure
@@ -161,12 +188,12 @@ The paper is rebuilt only if `pdflatex` and `rsvg-convert` are installed. Its nu
   other market makers are models, and every order moves the price by the same amount. The replay shows that real
   orders reaching further from the mid move it more.
 - The replay infers the book from trades. A real market maker sees the book and can cancel before a sweep arrives,
-  and the replay assumes that our small quotes changed nothing. It covers three test days.
+  and the replay assumes that our small quotes changed nothing.
 - Part of the link between order flow and price is traders reacting to the price, so the estimated impact is closer
   to an upper bound.
 - The Hawkes model beats Poisson clearly on held-out data, but a Kolmogorov-Smirnov test still rejects it.
-- The simulations have no fees and no delays, and use ten quiet hours over five days. The replay adds delays and
-  whole days, and states fees as the rebate needed to break even.
+- The simulations have no fees and no delays, and are calibrated on ten quiet hours over five days. The replay adds
+  delays and 189 days of every kind, and states fees as the rebate needed to break even.
 
 ## References
 
